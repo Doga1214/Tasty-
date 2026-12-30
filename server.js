@@ -14,6 +14,11 @@ import {
   sendPushNotification,
 } from './lib/notifications.js';
 import {
+  buildOrdersCsv,
+  buildSettlementsCsv,
+  pickNearestOnlineRider,
+} from './lib/operations.js';
+import {
   createTtlCache,
   createRateLimiter,
   createCompressionMiddleware,
@@ -1037,6 +1042,41 @@ app.delete('/api/me', requireAuth, async (req, res) => {
   }
 });
 
+// Server-authoritative delivery quote (Chakdaha 18 km rules, min-order guardrail, GST u/s 9(5), cashback preview)
+app.post('/api/orders/quote', async (req, res) => {
+  try {
+    const subtotal = toSafeNumber(req.body?.subtotal, 0, 0, 500000);
+    const discountAmount = Math.min(subtotal, toSafeNumber(req.body?.discountAmount, 0, 0, 50000));
+    const distanceKm = toSafeNumber(req.body?.distanceKm, 3, 0.5, 50);
+    const settings = await getSettings();
+    const taxableFood = Math.max(0, subtotal - discountAmount);
+    const feeCalc = calculateDeliveryFee(distanceKm, taxableFood, settings);
+    const platformFee = toSafeNumber(settings.platformFee, 8, 0, 500);
+    const gstAmount = Math.round(((taxableFood * Number(settings.gstFoodPct || 5)) / 100) * 100) / 100;
+    const totalAmount = Math.round((taxableFood + (feeCalc.fee || 0) + platformFee + gstAmount) * 100) / 100;
+    const pct = toSafeNumber(settings.cashbackPct, 5, 0, 50);
+    const cap = toSafeNumber(settings.maxCashbackPerOrder, 30, 0, 500);
+    const estimatedCashback = Math.min(cap, Math.round(((taxableFood * pct) / 100) * 100) / 100);
+    res.json({
+      allowed: feeCalc.allowed,
+      reason: feeCalc.reason || '',
+      distanceKm: feeCalc.distanceKm,
+      maxKm: feeCalc.maxKm,
+      minRequired: feeCalc.minRequired ?? 0,
+      ruleLabel: feeCalc.ruleLabel || '',
+      subtotal,
+      discountAmount,
+      deliveryFee: feeCalc.fee || 0,
+      platformFee,
+      gstAmount,
+      totalAmount,
+      estimatedCashback,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to calculate quote' });
+  }
+});
+
 // Server-authoritative Order Creation (GST u/s 9(5), coupon validation, OTP generation)
 app.post('/api/orders', requireAuth, perCustomerOrderLimiter, async (req, res) => {
   try {
@@ -1634,6 +1674,89 @@ app.post('/api/orders/:id/review', requireAuth, async (req, res) => {
   }
 });
 
+// Customer self-cancellation (allowed only while placed or accepted; auto-refunds cashback)
+app.post('/api/orders/:id/cancel', requireAuth, async (req, res) => {
+  try {
+    const orderId = cleanString(req.params.id, 128);
+    const reason = cleanString(req.body?.reason || 'Cancelled by customer', 200);
+    const orderRef = db.collection('orders').doc(orderId);
+    const ts = nowIso();
+    let cancelledOrder = null;
+    let refundedAmount = 0;
+
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      if (!snap.exists) {
+        const e = new Error('Order not found');
+        e.statusCode = 404;
+        throw e;
+      }
+      const order = snap.data();
+      if (!req.isAdmin && order.customerId !== req.user.uid) {
+        const e = new Error('Forbidden');
+        e.statusCode = 403;
+        throw e;
+      }
+      if (!['placed', 'accepted'].includes(order.orderStatus)) {
+        const e = new Error(`Order cannot be cancelled after kitchen starts (${order.orderStatus})`);
+        e.statusCode = 409;
+        throw e;
+      }
+
+      const shouldRefund = Boolean(
+        Number(order.cashbackRedeemed || 0) > 0 && !order.cashbackRefunded && order.customerId
+      );
+      const walletRef = shouldRefund ? db.collection('wallets').doc(order.customerId) : null;
+      const wSnap = walletRef ? await tx.get(walletRef) : null;
+
+      const update = {
+        orderStatus: 'cancelled',
+        cancelReason: reason,
+        updatedAt: ts,
+      };
+      if (shouldRefund && walletRef) {
+        const refundAmt = Number(order.cashbackRedeemed);
+        refundedAmount = refundAmt;
+        const curBal = wSnap && wSnap.exists ? Number(wSnap.data().balance || 0) : 0;
+        const curEarned = wSnap && wSnap.exists ? Number(wSnap.data().totalEarned || 0) : 0;
+        const curSpent = wSnap && wSnap.exists ? Number(wSnap.data().totalSpent || 0) : 0;
+        tx.set(walletRef, {
+          uid: order.customerId,
+          balance: Math.round((curBal + refundAmt) * 100) / 100,
+          totalEarned: curEarned,
+          totalSpent: Math.max(0, Math.round((curSpent - refundAmt) * 100) / 100),
+          updatedAt: ts,
+        });
+        tx.set(db.collection('wallet_transactions').doc(), {
+          uid: order.customerId,
+          orderId,
+          type: 'refund',
+          amount: refundAmt,
+          note: `Cashback refunded on cancelled ${order.orderNumber || orderId}`,
+          createdAt: ts,
+        });
+        update.cashbackRefunded = true;
+      }
+      tx.update(orderRef, update);
+      cancelledOrder = { ...order, ...update };
+    });
+
+    if (cancelledOrder?.vendorId) {
+      void notifyOrderEvent({
+        recipientUid: cancelledOrder.vendorId,
+        orderId,
+        orderNumber: cancelledOrder.orderNumber || orderId,
+        statusLabel: `Order ${cancelledOrder.orderNumber || orderId} was cancelled by customer`,
+        title: `Order Cancelled`,
+      });
+    }
+    res.json({ orderId, orderStatus: 'cancelled', cashbackRefunded: refundedAmount });
+  } catch (err) {
+    if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    res.status(500).json({ error: 'Failed to cancel order' });
+  }
+});
+
 app.post('/api/grievances', requireAuth, async (req, res) => {
   try {
     const type = ['order_issue', 'account_deletion', 'general'].includes(req.body?.type) ? req.body.type : 'general';
@@ -1763,6 +1886,7 @@ app.patch('/api/vendor/orders/:id/status', requireAuth, async (req, res) => {
     }
     const orderRef = db.collection('orders').doc(id);
     const ts = nowIso();
+    let notifyMeta = null;
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(orderRef);
       if (!snap.exists) {
@@ -1777,6 +1901,7 @@ app.patch('/api/vendor/orders/:id/status', requireAuth, async (req, res) => {
         throw e;
       }
       const update = { orderStatus: nextStatus, updatedAt: ts };
+      let refundedAmt = 0;
       if (
         nextStatus === 'cancelled' &&
         Number(order.cashbackRedeemed || 0) > 0 &&
@@ -1784,6 +1909,7 @@ app.patch('/api/vendor/orders/:id/status', requireAuth, async (req, res) => {
         order.customerId
       ) {
         const refundAmt = Number(order.cashbackRedeemed);
+        refundedAmt = refundAmt;
         const walletRef = db.collection('wallets').doc(order.customerId);
         const wSnap = await tx.get(walletRef);
         const curBal = wSnap.exists ? Number(wSnap.data().balance || 0) : 0;
@@ -1807,7 +1933,33 @@ app.patch('/api/vendor/orders/:id/status', requireAuth, async (req, res) => {
         update.cashbackRefunded = true;
       }
       tx.update(orderRef, update);
+      notifyMeta = {
+        customerId: order.customerId || '',
+        orderNumber: order.orderNumber || id,
+        restaurantName: order.restaurantName || 'Restaurant',
+        refundedAmt,
+      };
     });
+
+    if (notifyMeta?.customerId) {
+      const statusTextMap = {
+        accepted: `Accepted by ${notifyMeta.restaurantName} — preparing soon`,
+        preparing: `${notifyMeta.restaurantName} is preparing your food`,
+        ready: `Your order is ready for rider pickup`,
+        cancelled:
+          notifyMeta.refundedAmt > 0
+            ? `Order cancelled by restaurant (Rs ${notifyMeta.refundedAmt} cashback refunded)`
+            : 'Order cancelled by restaurant',
+      };
+      void notifyOrderEvent({
+        recipientUid: notifyMeta.customerId,
+        orderId: id,
+        orderNumber: notifyMeta.orderNumber,
+        statusLabel: statusTextMap[nextStatus] || `Status updated to ${nextStatus}`,
+        title: `Tasty Order ${notifyMeta.orderNumber}`,
+      });
+    }
+
     res.json({ id, orderStatus: nextStatus });
   } catch (err) {
     if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
@@ -2020,6 +2172,15 @@ app.post('/api/rider/jobs/:orderId/pickup', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Invalid Pickup OTP' });
     }
     await orderRef.update({ orderStatus: 'picked_up', updatedAt: nowIso() });
+    if (order.customerId) {
+      void notifyOrderEvent({
+        recipientUid: order.customerId,
+        orderId,
+        orderNumber: order.orderNumber || orderId,
+        statusLabel: `${order.riderName || 'Your rider'} picked up your order and is on the way`,
+        title: `Tasty Order ${order.orderNumber || orderId}`,
+      });
+    }
     res.json({ orderId, orderStatus: 'picked_up' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to confirm pickup' });
@@ -2033,6 +2194,7 @@ app.post('/api/rider/jobs/:orderId/deliver', requireAuth, async (req, res) => {
     const orderRef = db.collection('orders').doc(orderId);
     const settings = await getSettings();
     const ts = nowIso();
+    let deliveredMeta = null;
 
     await db.runTransaction(async (tx) => {
       // Phase 1: All Firestore transaction reads MUST execute before any writes
@@ -2110,11 +2272,13 @@ app.post('/api/rider/jobs/:orderId/deliver', requireAuth, async (req, res) => {
       );
 
       // Idempotent 5% closed-loop cashback credit (capped at Rs 30)
+      let cashbackEarned = 0;
       if (shouldCreditCashback && walletRef) {
         const pct = toSafeNumber(settings.cashbackPct, 5, 0, 50);
         const cap = toSafeNumber(settings.maxCashbackPerOrder, 30, 0, 500);
         const foodBase = Math.max(0, Number(order.subtotal || 0) - Number(order.discountAmount || 0));
         const earned = Math.min(cap, Math.round(((foodBase * pct) / 100) * 100) / 100);
+        cashbackEarned = earned;
         update.cashbackCredited = true;
         update.cashbackEarned = earned;
         if (earned > 0) {
@@ -2139,9 +2303,31 @@ app.post('/api/rider/jobs/:orderId/deliver', requireAuth, async (req, res) => {
         }
       }
       tx.update(orderRef, update);
+      deliveredMeta = {
+        customerId: order.customerId || '',
+        orderNumber: order.orderNumber || orderId,
+        cashbackEarned,
+      };
     });
 
-    res.json({ orderId, orderStatus: 'delivered' });
+    if (deliveredMeta?.customerId) {
+      void notifyOrderEvent({
+        recipientUid: deliveredMeta.customerId,
+        orderId,
+        orderNumber: deliveredMeta.orderNumber,
+        statusLabel:
+          deliveredMeta.cashbackEarned > 0
+            ? `Delivered! Rs ${deliveredMeta.cashbackEarned} Tasty Cashback added to your wallet`
+            : 'Delivered! Enjoy your meal from Tasty',
+        title: `Tasty Order ${deliveredMeta.orderNumber}`,
+      });
+    }
+
+    res.json({
+      orderId,
+      orderStatus: 'delivered',
+      cashbackEarned: deliveredMeta?.cashbackEarned || 0,
+    });
   } catch (err) {
     if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
     res.status(500).json({ error: 'Failed to complete delivery' });
@@ -2295,11 +2481,12 @@ app.post('/api/admin/restaurants', requireAuth, requireAdmin, async (req, res) =
       isFeatured: Boolean(b.isFeatured),
       fssaiNumber: cleanString(b.fssaiNumber, 32),
       gstNumber: cleanString(b.gstNumber, 32),
-      commissionPct: toSafeNumber(b.commissionPct, 18, 0, 50),
+      commissionPct: toSafeNumber(b.commissionPct, 0, 0, 50),
       createdAt: ts,
       updatedAt: ts,
     };
     const ref = await db.collection('restaurants').add(doc);
+    invalidateCatalogCache();
     res.status(201).json({ restaurant: { id: ref.id, ...doc } });
   } catch (err) {
     res.status(500).json({ error: 'Failed to create restaurant' });
@@ -2318,10 +2505,47 @@ app.patch('/api/admin/restaurants/:id', requireAuth, requireAdmin, async (req, r
     if (b.cuisine !== undefined) update.cuisine = cleanString(b.cuisine, 120);
     if (b.city !== undefined) update.city = cleanString(b.city, 80);
     if (b.deliveryFee !== undefined) update.deliveryFee = toSafeNumber(b.deliveryFee, 29, 0, 500);
-    if (b.commissionPct !== undefined) update.commissionPct = toSafeNumber(b.commissionPct, 18, 0, 50);
+    if (b.commissionPct !== undefined) update.commissionPct = toSafeNumber(b.commissionPct, 0, 0, 50);
     if (b.fssaiNumber !== undefined) update.fssaiNumber = cleanString(b.fssaiNumber, 32);
-    await db.collection('restaurants').doc(id).update(update);
-    res.json({ id, ...update });
+
+    const newOwnerId = typeof b.ownerId === 'string' ? cleanString(b.ownerId, 128) : '';
+    let syncedMenuCount = 0;
+    if (newOwnerId) {
+      update.ownerId = newOwnerId;
+    }
+
+    const restRef = db.collection('restaurants').doc(id);
+    const restSnap = await restRef.get();
+    if (!restSnap.exists) {
+      return res.status(404).json({ error: 'Restaurant not found' });
+    }
+    await restRef.update(update);
+
+    if (newOwnerId) {
+      const menuSnap = await db.collection('menu_items').where('restaurantId', '==', id).get();
+      if (!menuSnap.empty) {
+        const docs = menuSnap.docs;
+        for (let i = 0; i < docs.length; i += 400) {
+          const batch = db.batch();
+          docs.slice(i, i + 400).forEach((d) => {
+            batch.update(d.ref, { vendorId: newOwnerId, updatedAt: update.updatedAt });
+          });
+          await batch.commit();
+        }
+        syncedMenuCount = docs.length;
+      }
+      await writeAuditLog({
+        actorUid: req.user.uid,
+        actorEmail: req.user.email || '',
+        action: 'admin.restaurant_owner_sync',
+        targetType: 'restaurant',
+        targetId: id,
+        summary: `ownerId=${newOwnerId} syncedMenuItems=${syncedMenuCount}`,
+        requestId: req.requestId,
+      });
+    }
+    invalidateCatalogCache();
+    res.json({ id, ...update, syncedMenuCount });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update restaurant' });
   }
@@ -2426,6 +2650,168 @@ app.get('/api/admin/orders', requireAuth, requireAdmin, async (req, res) => {
     };
   });
   res.json({ orders, pagination });
+});
+
+app.post('/api/admin/orders/:id/auto-assign', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = cleanString(req.params.id, 128);
+    const force = req.body?.force === true;
+    const orderRef = db.collection('orders').doc(id);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const order = orderSnap.data();
+    if (['delivered', 'cancelled'].includes(order.orderStatus)) {
+      return res.status(409).json({ error: `Cannot assign rider to '${order.orderStatus}' order` });
+    }
+    if (order.riderId && !force) {
+      return res.status(409).json({ error: 'Order already has an assigned rider' });
+    }
+
+    let targetLat = 23.08;
+    let targetLng = 88.52;
+    if (order.restaurantId) {
+      const restSnap = await db.collection('restaurants').doc(order.restaurantId).get();
+      if (restSnap.exists) {
+        const rd = restSnap.data();
+        if (Number.isFinite(Number(rd.lat)) && Number.isFinite(Number(rd.lng))) {
+          targetLat = Number(rd.lat);
+          targetLng = Number(rd.lng);
+        }
+      }
+    }
+
+    const [ridersSnap, locsSnap] = await Promise.all([
+      db.collection('rider_profiles').where('isOnline', '==', true).limit(200).get(),
+      db.collection('rider_locations').limit(200).get(),
+    ]);
+    const riders = ridersSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    const locations = new Map();
+    locsSnap.docs.forEach((d) => {
+      locations.set(d.id, d.data());
+    });
+
+    const picked = pickNearestOnlineRider({
+      riders,
+      locations,
+      targetLat,
+      targetLng,
+      distanceFn: haversineRoadKm,
+    });
+    if (!picked) {
+      return res.status(409).json({ error: 'No online KYC-approved rider available' });
+    }
+
+    const ts = nowIso();
+    const assignedRiderName = cleanString(picked.rider.name || 'Rider', 100);
+    let orderNumber = order.orderNumber || id;
+    let customerId = order.customerId || '';
+    await db.runTransaction(async (tx) => {
+      const freshSnap = await tx.get(orderRef);
+      if (!freshSnap.exists) {
+        const e = new Error('Order not found');
+        e.statusCode = 404;
+        throw e;
+      }
+      const fresh = freshSnap.data();
+      if (['delivered', 'cancelled'].includes(fresh.orderStatus)) {
+        const e = new Error(`Cannot assign rider to '${fresh.orderStatus}' order`);
+        e.statusCode = 409;
+        throw e;
+      }
+      if (fresh.riderId && !force) {
+        const e = new Error('Order was just assigned to another rider');
+        e.statusCode = 409;
+        throw e;
+      }
+      orderNumber = fresh.orderNumber || id;
+      customerId = fresh.customerId || '';
+      tx.update(orderRef, {
+        riderId: picked.uid,
+        riderName: assignedRiderName,
+        assignedAt: ts,
+        updatedAt: ts,
+      });
+    });
+
+    await writeAuditLog({
+      actorUid: req.user.uid,
+      actorEmail: req.user.email || '',
+      action: 'admin.order_auto_assign',
+      targetType: 'order',
+      targetId: id,
+      summary: `rider=${picked.uid} (${assignedRiderName}) distKm=${picked.distanceKm ?? 'n/a'}`,
+      requestId: req.requestId,
+    });
+
+    void notifyOrderEvent({
+      recipientUid: picked.uid,
+      orderId: id,
+      orderNumber,
+      statusLabel: `Assigned to you: pick up from ${order.restaurantName || 'Restaurant'}`,
+      title: `New Tasty Delivery ${orderNumber}`,
+      channelId: 'tasty_rider_jobs',
+    });
+    if (customerId) {
+      void notifyOrderEvent({
+        recipientUid: customerId,
+        orderId: id,
+        orderNumber,
+        statusLabel: `${assignedRiderName} has been assigned to deliver your order`,
+        title: `Tasty Order ${orderNumber}`,
+      });
+    }
+
+    res.json({
+      orderId: id,
+      riderId: picked.uid,
+      riderName: assignedRiderName,
+      distanceKm: picked.distanceKm,
+    });
+  } catch (err) {
+    if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    logJson('ERROR', 'admin_auto_assign_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Failed to auto-assign rider' });
+  }
+});
+
+app.get('/api/admin/exports/orders.csv', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const statusFilter = cleanString(req.query.status, 24);
+    const snap = await db.collection('orders').limit(500).get();
+    let orders = sortByCreatedDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    if (statusFilter && ALLOWED_ORDER_STATUSES.includes(statusFilter)) {
+      orders = orders.filter((o) => o.orderStatus === statusFilter);
+    }
+    const csv = buildOrdersCsv(orders);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="tasty-orders-${stamp}.csv"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(csv);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to export orders CSV' });
+  }
+});
+
+app.get('/api/admin/exports/settlements.csv', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const [ordersSnap, ridersSnap] = await Promise.all([
+      db.collection('orders').where('orderStatus', '==', 'delivered').limit(1000).get(),
+      db.collection('rider_profiles').limit(500).get(),
+    ]);
+    const orders = ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const riders = ridersSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    const csv = buildSettlementsCsv({ orders, riders });
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="tasty-settlements-${stamp}.csv"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(csv);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to export settlements CSV' });
+  }
 });
 
 app.patch('/api/admin/orders/:id/status', requireAuth, requireAdmin, async (req, res) => {

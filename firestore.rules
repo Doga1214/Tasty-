@@ -1,0 +1,360 @@
+rules_version = '2';
+
+// Assumed Data Model (Database: tasty-db)
+// - /users/{userId}: uid (str, immutable), displayName (str <= 100), photoURL (str <= 2048, opt), role (customer|vendor|rider), createdAt (ISO-8601), updatedAt (ISO-8601)
+// - /users_private/{userId}: server-managed PII (email, phone, sanitized savedAddresses <= 10)
+// - /restaurants/{restaurantId}: ownerId (str, immutable for non-admin), name (str <= 120), cuisine (str <= 120), city (str <= 80), address (str <= 300, opt), imageUrl (str <= 2048, opt), rating (num 0..5), reviewCount (num >= 0), deliveryTimeMins (num 5..180), deliveryFee (num 0..500), minOrder (num 0..5000), isVegOnly (bool), isOpen (bool), isApproved (bool), isFeatured (bool), fssaiNumber (str <= 32, opt), gstNumber (str <= 32, opt), commissionPct (num 0..50), createdAt (ISO-8601, immutable), updatedAt (ISO-8601)
+// - /menu_items/{itemId}: restaurantId (str, immutable), vendorId (str, immutable), name (str <= 120), description (str <= 500, opt), category (str <= 60), price (num 1..50000), imageUrl (str <= 2048, opt), isVeg (bool), isAvailable (bool), isBestseller (bool), createdAt (ISO-8601, immutable), updatedAt (ISO-8601)
+// - /orders/{orderId}: Server-authoritative order docs (no OTP secrets in root doc)
+// - /orders/{orderId}/secrets/pickup: Pickup handoff OTP (readable by vendor/rider/admin only; server-written)
+// - /orders/{orderId}/secrets/drop: Delivery drop OTP (readable by customer/admin only; server-written)
+// - /coupons/{couponId}: code (str <= 32), title (str <= 120), discountType (flat|percent), discountValue (percent: 0..100, flat: 0..5000), minOrder (num >= 0), maxDiscount (num >= 0), isActive (bool), createdAt (ISO-8601, immutable), updatedAt (ISO-8601)
+// - /platform_settings/config: Singleton fees, GST rules, legal & grievance officer disclosures
+// - /grievances/{ticketId}: Server-created support/deletion tickets with immutable user submission fields
+// - /reviews/{reviewId}: Server-authoritative verified customer reviews
+//
+// Access Matrix (public catalog/config/reviews are served sanitized via server.js Admin SDK):
+// - /users/{userId}: get -> owner or admin; list -> admin; create -> owner (role=='customer') or admin; update -> owner (locked uid/role/createdAt) or admin; delete -> owner or admin
+// - /users_private/{userId}: get -> owner or admin; list -> admin; create/update -> server-only (false); delete -> owner or admin
+// - /restaurants/{restaurantId}: get, list -> owner or admin; create -> admin; update -> owner (operational fields only) or admin; delete -> admin
+// - /menu_items/{itemId}: get, list, create, update, delete -> current parent restaurant owner or admin
+// - /orders/{orderId}: get, list -> admin or customer/vendor/assigned rider (safe .get() fallback); write -> server-only (false)
+// - /orders/{orderId}/secrets/{secretId}: get -> pickup: vendor/rider/admin, drop: customer/admin; list/write -> false
+// - /coupons/{couponId}: get, list -> admin; create/update/delete -> admin
+// - /platform_settings/{settingId}: settingId=='config' only; read/create/update -> admin; delete -> false
+// - /grievances/{ticketId}: get, list -> admin or owner; create -> server-only (false); update -> admin (status & updatedAt only); delete -> false
+// - /reviews/{reviewId}: get, list -> admin or author; write -> server-only (false)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 's29706404@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidIsoTimestamp(val) {
+      return val is string
+        && val.size() >= 20
+        && val.size() <= 30
+        && val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}([.]\\d+)?Z$");
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() == 0)
+        || (data[field] is string && data[field].size() <= 2048 && (data[field].matches("^https://.*") || data[field].matches("^http://.*")));
+    }
+
+    function isCurrentRestaurantOwner(restaurantId) {
+      return isAuthenticated()
+        && restaurantId is string
+        && restaurantId.size() > 0
+        && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+        && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.get('ownerId', '') == request.auth.uid;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && isValidString(data.uid, 1, 128)
+        && isValidString(data.displayName, 1, 100)
+        && isValidOptionalUrl(data, 'photoURL')
+        && data.role in ['customer', 'vendor', 'rider']
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidRestaurant(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'cuisine', 'city', 'isApproved', 'isOpen', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'cuisine', 'city', 'address', 'imageUrl',
+          'rating', 'reviewCount', 'deliveryTimeMins', 'deliveryFee', 'minOrder',
+          'isVegOnly', 'isOpen', 'isApproved', 'isFeatured',
+          'fssaiNumber', 'gstNumber', 'commissionPct', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.name, 2, 120)
+        && isValidString(data.cuisine, 2, 120)
+        && isValidString(data.city, 2, 80)
+        && isValidOptionalString(data, 'address', 300)
+        && isValidOptionalUrl(data, 'imageUrl')
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('reviewCount' in data) || (data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 10000000))
+        && (!('deliveryTimeMins' in data) || (data.deliveryTimeMins is number && data.deliveryTimeMins >= 5 && data.deliveryTimeMins <= 180))
+        && (!('deliveryFee' in data) || (data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 500))
+        && (!('minOrder' in data) || (data.minOrder is number && data.minOrder >= 0 && data.minOrder <= 5000))
+        && (!('isVegOnly' in data) || data.isVegOnly is bool)
+        && data.isOpen is bool
+        && data.isApproved is bool
+        && (!('isFeatured' in data) || data.isFeatured is bool)
+        && isValidOptionalString(data, 'fssaiNumber', 32)
+        && isValidOptionalString(data, 'gstNumber', 32)
+        && (!('commissionPct' in data) || (data.commissionPct is number && data.commissionPct >= 0 && data.commissionPct <= 50))
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['restaurantId', 'vendorId', 'name', 'category', 'price', 'isVeg', 'isAvailable', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'restaurantId', 'vendorId', 'name', 'description', 'category',
+          'price', 'imageUrl', 'isVeg', 'isAvailable', 'isBestseller',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.restaurantId, 1, 128)
+        && isValidString(data.vendorId, 1, 128)
+        && isValidString(data.name, 2, 120)
+        && isValidOptionalString(data, 'description', 500)
+        && isValidString(data.category, 1, 60)
+        && data.price is number && data.price >= 1 && data.price <= 50000
+        && isValidOptionalUrl(data, 'imageUrl')
+        && data.isVeg is bool
+        && data.isAvailable is bool
+        && (!('isBestseller' in data) || data.isBestseller is bool)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll(['code', 'title', 'discountType', 'discountValue', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'title', 'discountType', 'discountValue',
+          'minOrder', 'maxDiscount', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.code, 2, 32)
+        && isValidString(data.title, 2, 120)
+        && data.discountType in ['flat', 'percent']
+        && data.discountValue is number
+        && ((data.discountType == 'percent' && data.discountValue > 0 && data.discountValue <= 100)
+          || (data.discountType == 'flat' && data.discountValue > 0 && data.discountValue <= 5000))
+        && (!('minOrder' in data) || (data.minOrder is number && data.minOrder >= 0 && data.minOrder <= 50000))
+        && (!('maxDiscount' in data) || (data.maxDiscount is number && data.maxDiscount >= 0 && data.maxDiscount <= 10000))
+        && data.isActive is bool
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll(['brandName', 'platformFee', 'baseDeliveryFee', 'gstFoodPct', 'updatedAt'])
+        && data.keys().hasOnly([
+          'brandName', 'launchCity', 'maxDeliveryRadiusKm', 'ratePerKmBelowThreshold',
+          'freeDeliveryMinOrder', 'freeDeliveryKm', 'ratePerKmAfterFreeKm',
+          'minOrder0To5Km', 'minOrder5To10Km', 'minOrder10To18Km',
+          'cashbackPct', 'maxCashbackPerOrder',
+          'platformFee', 'baseDeliveryFee', 'gstFoodPct', 'gstDeliveryPct',
+          'defaultCommissionPct', 'paymentGateway', 'supportEmail', 'supportPhone',
+          'grievanceOfficerName', 'grievanceOfficerEmail', 'grievanceOfficerPhone',
+          'companyLegalName', 'companyAddress', 'fssaiCentralLicense', 'gstin', 'updatedAt'
+        ])
+        && isValidString(data.brandName, 1, 60)
+        && isValidOptionalString(data, 'launchCity', 80)
+        && (!('maxDeliveryRadiusKm' in data) || (data.maxDeliveryRadiusKm is number && data.maxDeliveryRadiusKm >= 1 && data.maxDeliveryRadiusKm <= 50))
+        && (!('ratePerKmBelowThreshold' in data) || (data.ratePerKmBelowThreshold is number && data.ratePerKmBelowThreshold >= 0 && data.ratePerKmBelowThreshold <= 100))
+        && (!('freeDeliveryMinOrder' in data) || (data.freeDeliveryMinOrder is number && data.freeDeliveryMinOrder >= 0 && data.freeDeliveryMinOrder <= 50000))
+        && (!('freeDeliveryKm' in data) || (data.freeDeliveryKm is number && data.freeDeliveryKm >= 0 && data.freeDeliveryKm <= 30))
+        && (!('ratePerKmAfterFreeKm' in data) || (data.ratePerKmAfterFreeKm is number && data.ratePerKmAfterFreeKm >= 0 && data.ratePerKmAfterFreeKm <= 100))
+        && (!('minOrder0To5Km' in data) || (data.minOrder0To5Km is number && data.minOrder0To5Km >= 0 && data.minOrder0To5Km <= 5000))
+        && (!('minOrder5To10Km' in data) || (data.minOrder5To10Km is number && data.minOrder5To10Km >= 0 && data.minOrder5To10Km <= 5000))
+        && (!('minOrder10To18Km' in data) || (data.minOrder10To18Km is number && data.minOrder10To18Km >= 0 && data.minOrder10To18Km <= 10000))
+        && (!('cashbackPct' in data) || (data.cashbackPct is number && data.cashbackPct >= 0 && data.cashbackPct <= 50))
+        && (!('maxCashbackPerOrder' in data) || (data.maxCashbackPerOrder is number && data.maxCashbackPerOrder >= 0 && data.maxCashbackPerOrder <= 500))
+        && data.platformFee is number && data.platformFee >= 0 && data.platformFee <= 500
+        && data.baseDeliveryFee is number && data.baseDeliveryFee >= 0 && data.baseDeliveryFee <= 500
+        && data.gstFoodPct is number && data.gstFoodPct >= 0 && data.gstFoodPct <= 28
+        && (!('gstDeliveryPct' in data) || (data.gstDeliveryPct is number && data.gstDeliveryPct >= 0 && data.gstDeliveryPct <= 28))
+        && (!('defaultCommissionPct' in data) || (data.defaultCommissionPct is number && data.defaultCommissionPct >= 0 && data.defaultCommissionPct <= 50))
+        && (!('paymentGateway' in data) || data.paymentGateway in ['razorpay'])
+        && (!('supportEmail' in data) || data.supportEmail == '' || isValidEmail(data.supportEmail))
+        && isValidOptionalString(data, 'supportPhone', 24)
+        && isValidOptionalString(data, 'grievanceOfficerName', 100)
+        && (!('grievanceOfficerEmail' in data) || data.grievanceOfficerEmail == '' || isValidEmail(data.grievanceOfficerEmail))
+        && isValidOptionalString(data, 'grievanceOfficerPhone', 24)
+        && isValidOptionalString(data, 'companyLegalName', 160)
+        && isValidOptionalString(data, 'companyAddress', 300)
+        && isValidOptionalString(data, 'fssaiCentralLicense', 40)
+        && isValidOptionalString(data, 'gstin', 32)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidGrievanceUpdate(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'email', 'type', 'orderId', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && isValidIsoTimestamp(data.updatedAt)
+        && areImmutableFieldsUnchanged(['ownerId', 'name', 'email', 'type', 'orderId', 'subject', 'message', 'createdAt']);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidUser(request.resource.data)
+        && request.resource.data.uid == userId
+        && (
+          (isOwner(userId) && request.resource.data.role == 'customer')
+          || isAdmin()
+        );
+      allow update: if isValidUser(request.resource.data)
+        && (
+          (isOwner(userId) && areImmutableFieldsUnchanged(['uid', 'role', 'createdAt']))
+          || (isAdmin() && areImmutableFieldsUnchanged(['uid', 'createdAt']))
+        );
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if false;
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /restaurants/{restaurantId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.get('ownerId', '') == request.auth.uid);
+      allow create: if isAdmin() && isValidRestaurant(request.resource.data);
+      allow update: if isAuthenticated()
+        && isValidRestaurant(request.resource.data)
+        && (
+          (resource.data.get('ownerId', '') == request.auth.uid
+            && areImmutableFieldsUnchanged(['ownerId', 'isApproved', 'isFeatured', 'commissionPct', 'rating', 'reviewCount', 'createdAt'])
+            && (!resource.data.get('isApproved', false)
+              || areImmutableFieldsUnchanged(['fssaiNumber', 'gstNumber', 'name', 'city', 'address', 'deliveryFee', 'minOrder'])))
+          || (isAdmin() && areImmutableFieldsUnchanged(['createdAt']))
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /menu_items/{itemId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && isCurrentRestaurantOwner(resource.data.get('restaurantId', '')));
+      allow create: if isAuthenticated()
+        && isValidMenuItem(request.resource.data)
+        && exists(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId))
+        && request.resource.data.vendorId == get(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)).data.get('ownerId', '')
+        && (isAdmin() || isCurrentRestaurantOwner(request.resource.data.restaurantId));
+      allow update: if isAuthenticated()
+        && isValidMenuItem(request.resource.data)
+        && areImmutableFieldsUnchanged(['restaurantId', 'vendorId', 'createdAt'])
+        && (isAdmin() || isCurrentRestaurantOwner(resource.data.get('restaurantId', '')));
+      allow delete: if isAuthenticated()
+        && (isAdmin() || isCurrentRestaurantOwner(resource.data.get('restaurantId', '')));
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if isAdmin()
+        || (isAuthenticated()
+          && (resource.data.get('customerId', '') == request.auth.uid
+            || resource.data.get('vendorId', '') == request.auth.uid
+            || resource.data.get('riderId', '') == request.auth.uid));
+      allow create, update, delete: if false;
+
+      match /secrets/{secretId} {
+        allow get: if isAdmin()
+          || (isAuthenticated()
+            && exists(/databases/$(database)/documents/orders/$(orderId))
+            && (
+              (secretId == 'pickup'
+                && (get(/databases/$(database)/documents/orders/$(orderId)).data.get('vendorId', '') == request.auth.uid
+                  || get(/databases/$(database)/documents/orders/$(orderId)).data.get('riderId', '') == request.auth.uid))
+              || (secretId == 'drop'
+                && get(/databases/$(database)/documents/orders/$(orderId)).data.get('customerId', '') == request.auth.uid)
+            ));
+        allow list, create, update, delete: if false;
+      }
+    }
+
+    match /coupons/{couponId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidCoupon(request.resource.data);
+      allow update: if isAdmin() && isValidCoupon(request.resource.data) && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /platform_settings/{settingId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'config' && isValidPlatformSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /grievances/{ticketId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.get('ownerId', '') == request.auth.uid);
+      allow create: if false;
+      allow update: if isAdmin() && isValidGrievanceUpdate(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.get('customerId', '') == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /wallets/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /wallet_transactions/{txId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.get('uid', '') == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /sponsored_campaigns/{campaignId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /rider_profiles/{riderId} {
+      allow get: if isOwner(riderId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /rider_locations/{riderId} {
+      allow get: if isOwner(riderId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /order_idempotency/{keyId} {
+      allow read, write: if false;
+    }
+
+    match /webhook_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

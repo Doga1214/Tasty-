@@ -1,0 +1,91 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../config/app_config.dart';
+import '../models/models.dart';
+
+class ApiService {
+  static Future<PlatformConfig> fetchConfig() async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/config');
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      return PlatformConfig.defaults();
+    }
+    return PlatformConfig.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<List<Restaurant>> fetchRestaurants({
+    String query = '',
+    bool vegOnly = false,
+  }) async {
+    final params = <String, String>{};
+    if (query.trim().isNotEmpty) params['q'] = query.trim();
+    if (vegOnly) params['vegOnly'] = 'true';
+
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/catalog/restaurants')
+        .replace(queryParameters: params.isEmpty ? null : params);
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Unable to load restaurants (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['restaurants'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<MenuItem>> fetchMenu(String restaurantId) async {
+    final uri =
+        Uri.parse('${AppConfig.apiBaseUrl}/api/catalog/restaurants/$restaurantId');
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Unable to load menu (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['menuItems'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => MenuItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<Coupon>> fetchCoupons() async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/catalog/coupons');
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      return const [];
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['coupons'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => Coupon.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchMyOrders(String idToken) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/orders/mine');
+    final res = await http
+        .get(uri, headers: {'Authorization': 'Bearer $idToken'})
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Unable to load orders (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['orders'] as List<dynamic>? ?? []);
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  static Future<Map<String, dynamic>> fetchOrderTracking(
+    String orderId,
+    String idToken,
+  ) async {
+    final uri =
+        Uri.parse('${AppConfig.apiBaseUrl}/api/orders/$orderId/tracking');
+    final res = await http
+        .get(uri, headers: {'Authorization': 'Bearer $idToken'})
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Unable to load tracking (${res.statusCode})');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+}

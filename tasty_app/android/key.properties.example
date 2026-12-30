@@ -1,0 +1,5 @@
+# Copy to key.properties (NEVER commit key.properties or *.jks files!)
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=upload
+storeFile=/absolute/path/to/tasty-upload-keystore.jks

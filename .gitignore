@@ -1,0 +1,42 @@
+# Deny everything in home directory root by default
+/*
+
+# Explicitly allow Tasty project files & folders
+!.gitignore
+!.gcloudignore
+!.firebaserc
+!.github/
+!README.md
+!index.html
+!package.json
+!package-lock.json
+!bun.lock
+!vite.config.js
+!server.js
+!firestore.rules
+!firebase-applet-config.json
+!firebase-blueprint.json
+!src/
+!lib/
+!test/
+!tasty_app/
+!tasty_vendor_app/
+!tasty_rider_app/
+
+# Nested build outputs, caches, and secrets (never commit)
+**/node_modules/
+**/dist/
+**/build/
+**/.dart_tool/
+**/.flutter-plugins*
+**/.gradle/
+**/.idea/
+**/ephemeral/
+**/.symlinks/
+**/Pods/
+**/.env*
+**/*.log
+**/*.zip
+**/android/key.properties
+**/*.jks
+**/*.keystore

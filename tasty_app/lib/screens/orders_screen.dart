@@ -1,0 +1,332 @@
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_config.dart';
+import '../services/api_service.dart';
+import '../state/cart_controller.dart';
+
+class OrdersScreen extends StatefulWidget {
+  final CartController cart;
+
+  const OrdersScreen({super.key, required this.cart});
+
+  @override
+  State<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends State<OrdersScreen> {
+  final TextEditingController _tokenCtrl = TextEditingController();
+  bool _loading = false;
+  String? _error;
+  List<Map<String, dynamic>> _orders = const [];
+  Map<String, dynamic>? _activeTracking;
+  Timer? _pollTimer;
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _tokenCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadOrders() async {
+    final token = _tokenCtrl.text.trim();
+    if (token.isEmpty) {
+      setState(() => _error = 'Paste your Firebase ID token or sign in via web checkout.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await ApiService.fetchMyOrders(token);
+      if (!mounted) return;
+      setState(() {
+        _orders = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Unable to load orders right now. Please sign in and try again.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _trackOrder(String orderId) async {
+    final token = _tokenCtrl.text.trim();
+    if (token.isEmpty) return;
+    _pollTimer?.cancel();
+    Future<void> fetchOnce() async {
+      try {
+        final data = await ApiService.fetchOrderTracking(orderId, token);
+        if (!mounted) return;
+        setState(() => _activeTracking = data);
+        if (['delivered', 'cancelled'].contains(data['orderStatus'])) {
+          _pollTimer?.cancel();
+        }
+      } catch (_) {
+        // Keep last valid tracking snapshot during transient network blips
+      }
+    }
+
+    await fetchOnce();
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => fetchOnce());
+  }
+
+  Future<void> _openWebOrders() async {
+    await launchUrl(Uri.parse(AppConfig.apiBaseUrl), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _openMap(double lat, double lng) async {
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tracking = _activeTracking;
+    final loc = tracking?['riderLocation'] as Map<String, dynamic>?;
+    final lat = (loc?['lat'] is num) ? (loc!['lat'] as num).toDouble() : null;
+    final lng = (loc?['lng'] is num) ? (loc!['lng'] as num).toDouble() : null;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFFAFAF9),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF1C1917),
+        elevation: 0,
+        title: const Text(
+          'Orders & Live Tracking',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          if (_orders.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _loadOrders,
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE7E5E4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Track Your Order & Drop OTP',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sign in on ${widget.cart.config.brandName} to view order history, live rider GPS updates (${widget.cart.config.launchCity} 18 km), and your 4-digit Drop OTP.',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _tokenCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'Session ID Token (for testing)',
+                    isDense: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFEA580C),
+                        ),
+                        onPressed: _loading ? null : _loadOrders,
+                        icon: const Icon(Icons.sync, size: 18),
+                        label: Text(_loading ? 'Loading...' : 'Load My Orders'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _openWebOrders,
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: const Text('Web'),
+                    ),
+                  ],
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (tracking != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7ED),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFED7AA)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Live: ${tracking['orderNumber'] ?? tracking['orderId'] ?? ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF9A3412)),
+                      ),
+                      Chip(
+                        label: Text(
+                          '${tracking['orderStatus'] ?? ''}'.toUpperCase(),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Rider: ${tracking['riderName'] ?? 'Assigning soon...'}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF7C2D12)),
+                  ),
+                  const SizedBox(height: 6),
+                  if (lat != null && lng != null)
+                    TextButton.icon(
+                      onPressed: () => _openMap(lat, lng),
+                      icon: const Icon(Icons.location_on, size: 18, color: Color(0xFFEA580C)),
+                      label: Text('Open Rider Pin (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})'),
+                    )
+                  else
+                    const Text(
+                      'Waiting for live GPS ping from assigned rider...',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF78716C)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          const Text(
+            'Order History',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 8),
+          if (_orders.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE7E5E4)),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.receipt_long_outlined, size: 36, color: Color(0xFFA8A29E)),
+                  SizedBox(height: 8),
+                  Text(
+                    'No orders loaded yet.',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF44403C)),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Sign in above or place an order to see live status & Drop OTP here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0xFF78716C)),
+                  ),
+                ],
+              ),
+            )
+          else
+            ..._orders.map((o) {
+              final id = (o['id'] ?? '').toString();
+              final status = (o['orderStatus'] ?? 'placed').toString();
+              final dropOtp = (o['dropOtp'] ?? '').toString();
+              final isActive = !['delivered', 'cancelled'].contains(status);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE7E5E4)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${o['restaurantName'] ?? 'Restaurant'} (${o['orderNumber'] ?? ''})',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '₹${o['totalAmount'] ?? 0}',
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEA580C)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Status: ${status.replaceAll('_', ' ').toUpperCase()}  •  Payment: ${o['paymentMethod'] ?? 'COD'}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                    ),
+                    if (isActive && dropOtp.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                        ),
+                        child: Text(
+                          'Drop OTP (Share with rider at delivery): $dropOtp',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (isActive) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _trackOrder(id),
+                          icon: const Icon(Icons.radar, size: 16),
+                          label: const Text('Track Live'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}

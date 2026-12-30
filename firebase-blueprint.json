@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Public, non-PII user profile and role for Tasty users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "User display name", "maxLength": 100 },
+        "photoURL": { "type": "string", "description": "Profile avatar URL", "maxLength": 2048 },
+        "role": { "type": "string", "description": "customer | vendor | rider", "maxLength": 20 },
+        "createdAt": { "type": "string", "description": "ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "User Private Data",
+      "description": "Private PII including contact details and delivery addresses.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "email": { "type": "string", "description": "Verified email address", "maxLength": 320 },
+        "phone": { "type": "string", "description": "Phone number", "maxLength": 20 },
+        "savedAddresses": { "type": "array", "description": "Saved delivery addresses (max 10)" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "Multi-restaurant partner listing on Tasty.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Vendor/Admin UID", "maxLength": 128 },
+        "name": { "type": "string", "description": "Restaurant name", "maxLength": 120 },
+        "cuisine": { "type": "string", "description": "Cuisine summary", "maxLength": 120 },
+        "city": { "type": "string", "description": "City name", "maxLength": 80 },
+        "address": { "type": "string", "description": "Full outlet address", "maxLength": 300 },
+        "imageUrl": { "type": "string", "description": "Cover image URL", "maxLength": 2048 },
+        "rating": { "type": "number", "description": "Average rating (0-5)" },
+        "reviewCount": { "type": "number", "description": "Total reviews" },
+        "deliveryTimeMins": { "type": "number", "description": "Estimated delivery minutes" },
+        "deliveryFee": { "type": "number", "description": "Base delivery fee in INR" },
+        "minOrder": { "type": "number", "description": "Minimum order value in INR" },
+        "isVegOnly": { "type": "boolean", "description": "Pure veg flag" },
+        "isOpen": { "type": "boolean", "description": "Currently accepting orders" },
+        "isApproved": { "type": "boolean", "description": "Admin approval flag" },
+        "isFeatured": { "type": "boolean", "description": "Featured banner flag" },
+        "fssaiNumber": { "type": "string", "description": "14-digit FSSAI license number", "maxLength": 32 },
+        "gstNumber": { "type": "string", "description": "GSTIN if registered", "maxLength": 32 },
+        "commissionPct": { "type": "number", "description": "Platform commission percentage" },
+        "createdAt": { "type": "string", "description": "ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["ownerId", "name", "cuisine", "city", "isApproved", "isOpen", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "Dish belonging to a restaurant.",
+      "type": "object",
+      "properties": {
+        "restaurantId": { "type": "string", "description": "Parent restaurant ID", "maxLength": 128 },
+        "vendorId": { "type": "string", "description": "Owner UID", "maxLength": 128 },
+        "name": { "type": "string", "description": "Dish name", "maxLength": 120 },
+        "description": { "type": "string", "description": "Dish description", "maxLength": 500 },
+        "category": { "type": "string", "description": "Menu category", "maxLength": 60 },
+        "price": { "type": "number", "description": "Price in INR" },
+        "imageUrl": { "type": "string", "description": "Dish image URL", "maxLength": 2048 },
+        "isVeg": { "type": "boolean", "description": "Veg or Non-veg" },
+        "isAvailable": { "type": "boolean", "description": "In stock flag" },
+        "isBestseller": { "type": "boolean", "description": "Bestseller badge" },
+        "createdAt": { "type": "string", "description": "ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["restaurantId", "vendorId", "name", "category", "price", "isVeg", "isAvailable", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Server-calculated multi-restaurant food delivery order.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "description": "Human readable order ID", "maxLength": 40 },
+        "customerId": { "type": "string", "description": "Customer UID", "maxLength": 128 },
+        "customerName": { "type": "string", "description": "Customer display name", "maxLength": 100 },
+        "restaurantId": { "type": "string", "description": "Restaurant ID", "maxLength": 128 },
+        "restaurantName": { "type": "string", "description": "Restaurant name snapshot", "maxLength": 120 },
+        "vendorId": { "type": "string", "description": "Restaurant owner UID", "maxLength": 128 },
+        "riderId": { "type": "string", "description": "Assigned delivery partner UID", "maxLength": 128 },
+        "riderName": { "type": "string", "description": "Assigned rider name", "maxLength": 100 },
+        "items": { "type": "array", "description": "Ordered item snapshots" },
+        "subtotal": { "type": "number", "description": "Item subtotal INR" },
+        "deliveryFee": { "type": "number", "description": "Delivery charge INR" },
+        "platformFee": { "type": "number", "description": "Platform fee INR" },
+        "discountAmount": { "type": "number", "description": "Coupon discount INR" },
+        "gstAmount": { "type": "number", "description": "5% GST u/s 9(5) INR" },
+        "totalAmount": { "type": "number", "description": "Final payable INR" },
+        "couponCode": { "type": "string", "description": "Applied coupon code", "maxLength": 32 },
+        "paymentMethod": { "type": "string", "description": "COD | UPI_RAZORPAY", "maxLength": 24 },
+        "paymentStatus": { "type": "string", "description": "pending | paid | refunded", "maxLength": 24 },
+        "orderStatus": { "type": "string", "description": "placed | accepted | preparing | ready | picked_up | delivered | cancelled", "maxLength": 24 },
+        "distanceKm": { "type": "number", "description": "Delivery distance in km (max 18 km Chakdaha hub)" },
+        "deliveryFeeRule": { "type": "string", "description": "Applied delivery pricing label", "maxLength": 120 },
+        "deliveryAddress": { "type": "object", "description": "Delivery address snapshot" },
+        "notes": { "type": "string", "description": "Cooking or delivery instructions", "maxLength": 300 },
+        "createdAt": { "type": "string", "description": "ISO-8601 timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO-8601 timestamp" }
+      },
+      "required": ["orderNumber", "customerId", "restaurantId", "vendorId", "items", "totalAmount", "orderStatus", "createdAt", "updatedAt"]
+    },
+    "OrderSecret": {
+      "title": "Order Handoff OTP Secret",
+      "description": "Role-scoped pickup or drop OTP stored outside the root order document.",
+      "type": "object",
+      "properties": {
+        "otp": { "type": "string", "description": "4-digit handoff OTP", "maxLength": 8 },
+        "createdAt": { "type": "string", "description": "ISO-8601 timestamp" }
+      },
+      "required": ["otp", "createdAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Uppercase coupon code", "maxLength": 32 },
+        "title": { "type": "string", "description": "Short offer label", "maxLength": 120 },
+        "discountType": { "type": "string", "description": "flat | percent", "maxLength": 16 },
+        "discountValue": { "type": "number", "description": "Flat INR or percent" },
+        "minOrder": { "type": "number", "description": "Minimum subtotal required" },
+        "maxDiscount": { "type": "number", "description": "Maximum discount cap INR" },
+        "isActive": { "type": "boolean", "description": "Active status" },
+        "createdAt": { "type": "string", "description": "ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["code", "title", "discountType", "discountValue", "isActive", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "Platform Settings",
+      "description": "Global fees, Chakdaha 18km delivery slabs, tax rules, Razorpay gateway, and legal/grievance officer details.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 60 },
+        "launchCity": { "type": "string", "maxLength": 80 },
+        "maxDeliveryRadiusKm": { "type": "number" },
+        "ratePerKmBelowThreshold": { "type": "number" },
+        "freeDeliveryMinOrder": { "type": "number" },
+        "freeDeliveryKm": { "type": "number" },
+        "ratePerKmAfterFreeKm": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "baseDeliveryFee": { "type": "number" },
+        "gstFoodPct": { "type": "number" },
+        "gstDeliveryPct": { "type": "number" },
+        "defaultCommissionPct": { "type": "number" },
+        "paymentGateway": { "type": "string", "maxLength": 24 },
+        "minOrder0To5Km": { "type": "number" },
+        "minOrder5To10Km": { "type": "number" },
+        "minOrder10To18Km": { "type": "number" },
+        "cashbackPct": { "type": "number" },
+        "maxCashbackPerOrder": { "type": "number" },
+        "supportEmail": { "type": "string", "maxLength": 320 },
+        "supportPhone": { "type": "string", "maxLength": 24 },
+        "grievanceOfficerName": { "type": "string", "maxLength": 100 },
+        "grievanceOfficerEmail": { "type": "string", "maxLength": 320 },
+        "grievanceOfficerPhone": { "type": "string", "maxLength": 24 },
+        "companyLegalName": { "type": "string", "maxLength": 160 },
+        "companyAddress": { "type": "string", "maxLength": 300 },
+        "fssaiCentralLicense": { "type": "string", "maxLength": 40 },
+        "gstin": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["brandName", "platformFee", "baseDeliveryFee", "gstFoodPct", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "Tasty Cashback Wallet",
+      "description": "Closed-loop non-withdrawable cashback balance (RBI PPI safe).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "balance": { "type": "number" },
+        "totalEarned": { "type": "number" },
+        "totalSpent": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "balance", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "Wallet Transaction",
+      "description": "Immutable server-written cashback/redeem/refund ledger entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "description": "cashback | redeem | refund", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid", "type", "amount", "createdAt"]
+    },
+    "SponsoredCampaign": {
+      "title": "Sponsored Ad Campaign",
+      "description": "Monthly paid restaurant promotion slot (₹1,499 / ₹2,499 / ₹3,999).",
+      "type": "object",
+      "properties": {
+        "restaurantId": { "type": "string", "maxLength": 128 },
+        "restaurantName": { "type": "string", "maxLength": 120 },
+        "plan": { "type": "string", "description": "starter | growth | top_banner", "maxLength": 24 },
+        "placement": { "type": "string", "description": "search_top | featured_card | home_banner", "maxLength": 32 },
+        "feeInr": { "type": "number" },
+        "paymentStatus": { "type": "string", "description": "pending | paid", "maxLength": 16 },
+        "isActive": { "type": "boolean" },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["restaurantId", "plan", "placement", "feeInr", "isActive", "createdAt", "updatedAt"]
+    },
+    "RiderProfile": {
+      "title": "Delivery Partner Profile",
+      "description": "Server-managed rider KYC, duty status, vehicle details, and COD cash-in-hand ledger.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "vehicleType": { "type": "string", "description": "bike | scooter | cycle", "maxLength": 20 },
+        "vehicleNumber": { "type": "string", "maxLength": 32 },
+        "isOnline": { "type": "boolean" },
+        "kycStatus": { "type": "string", "description": "pending | approved | rejected", "maxLength": 20 },
+        "codCashInHand": { "type": "number" },
+        "totalEarnings": { "type": "number" },
+        "completedDeliveries": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "name", "isOnline", "kycStatus", "updatedAt"]
+    },
+    "RiderLocation": {
+      "title": "Live Rider GPS Location",
+      "description": "Real-time delivery partner coordinates updated during active shifts/deliveries.",
+      "type": "object",
+      "properties": {
+        "riderId": { "type": "string", "maxLength": 128 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "heading": { "type": "number" },
+        "activeOrderId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["riderId", "lat", "lng", "updatedAt"]
+    },
+    "Grievance": {
+      "title": "Grievance / Support Ticket",
+      "description": "Consumer grievance, support, or Play Store account deletion request.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 320 },
+        "type": { "type": "string", "description": "order_issue | account_deletion | general", "maxLength": 32 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "description": "open | acknowledged | resolved", "maxLength": 24 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "type", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer rating and review for a restaurant.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "restaurantId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["orderId", "restaurantId", "customerId", "rating", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "Non-PII public user profile and role" },
+    "/users_private/{userId}": { "schema": "UserPrivate", "description": "Private PII (email, phone, saved addresses)" },
+    "/restaurants/{restaurantId}": { "schema": "Restaurant", "description": "Partner restaurants" },
+    "/menu_items/{itemId}": { "schema": "MenuItem", "description": "Menu dishes" },
+    "/orders/{orderId}": { "schema": "Order", "description": "Server-authoritative food orders" },
+    "/orders/{orderId}/secrets/{secretId}": { "schema": "OrderSecret", "description": "Role-scoped pickup/drop OTP secrets" },
+    "/coupons/{couponId}": { "schema": "Coupon", "description": "Discount coupons" },
+    "/platform_settings/{settingId}": { "schema": "PlatformSettings", "description": "Global fees, GST & grievance config" },
+    "/wallets/{uid}": { "schema": "Wallet", "description": "Server-managed closed-loop Tasty Cashback balance" },
+    "/wallet_transactions/{txId}": { "schema": "WalletTransaction", "description": "Immutable cashback transaction ledger" },
+    "/sponsored_campaigns/{campaignId}": { "schema": "SponsoredCampaign", "description": "Paid monthly sponsored ad slots" },
+    "/rider_profiles/{riderId}": { "schema": "RiderProfile", "description": "Delivery partner KYC & COD cash ledger" },
+    "/rider_locations/{riderId}": { "schema": "RiderLocation", "description": "Live delivery GPS coordinates" },
+    "/grievances/{ticketId}": { "schema": "Grievance", "description": "Support, grievance & account deletion requests" },
+    "/reviews/{reviewId}": { "schema": "Review", "description": "Verified order reviews" }
+  }
+}

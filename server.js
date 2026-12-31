@@ -37,6 +37,11 @@ import {
   pickNearestOnlineRider,
 } from './lib/operations.js';
 import {
+  isBannerActiveNow,
+  groupItemsByRestaurant,
+  isValidIndianPincode,
+} from './lib/catalog_extensions.js';
+import {
   createTtlCache,
   createRateLimiter,
   createCompressionMiddleware,
@@ -3691,6 +3696,461 @@ app.post('/api/admin/seed', requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Seed error:', err);
     res.status(500).json({ error: 'Failed to seed sample data' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Tasty 3.0 Catalog Extensions: Dynamic Banners & Categories
+// ---------------------------------------------------------------------------
+app.get('/api/catalog/banners', async (_req, res) => {
+  try {
+    const banners = await appCache.getOrLoad('catalog:banners', 30_000, async () => {
+      const snap = await db.collection('banners').limit(50).get();
+      return snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((b) => isBannerActiveNow(b))
+        .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    });
+    res.json({ banners });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load banners' });
+  }
+});
+
+app.get('/api/admin/banners', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const snap = await db.collection('banners').limit(100).get();
+    const banners = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    res.json({ banners });
+  } catch {
+    res.status(500).json({ error: 'Failed to load admin banners' });
+  }
+});
+
+app.post('/api/admin/banners', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const title = cleanString(b.title, 100);
+    const imageUrl = cleanString(b.imageUrl, 2048);
+    if (!title) return res.status(400).json({ error: 'Banner title is required' });
+    if (imageUrl && !isSafePublicHttpsUrl(imageUrl)) {
+      return res.status(400).json({ error: 'Banner imageUrl must be a public HTTPS URL' });
+    }
+    const ts = nowIso();
+    const doc = {
+      title,
+      subtitle: cleanString(b.subtitle, 200),
+      badge: cleanString(b.badge, 40),
+      imageUrl: imageUrl ? optimizeImageUrl(imageUrl, 1200) : '',
+      deepLink: cleanString(b.deepLink, 240),
+      restaurantId: cleanString(b.restaurantId, 128),
+      sortOrder: toSafeNumber(b.sortOrder, 0, 0, 1000),
+      isActive: b.isActive !== false,
+      startsAt: cleanString(b.startsAt, 40),
+      expiresAt: cleanString(b.expiresAt, 40),
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    const ref = await db.collection('banners').add(doc);
+    appCache.del('catalog:banners');
+    await writeAuditLog({
+      actorUid: req.user.uid,
+      actorEmail: req.user.email || '',
+      action: 'admin.banner_create',
+      targetType: 'banner',
+      targetId: ref.id,
+      summary: title,
+      requestId: req.requestId,
+    });
+    res.status(201).json({ banner: { id: ref.id, ...doc } });
+  } catch {
+    res.status(500).json({ error: 'Failed to create banner' });
+  }
+});
+
+app.patch('/api/admin/banners/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = cleanString(req.params.id, 128);
+    const b = req.body || {};
+    const update = { updatedAt: nowIso() };
+    if (typeof b.isActive === 'boolean') update.isActive = b.isActive;
+    if (b.title !== undefined) update.title = cleanString(b.title, 100);
+    if (b.subtitle !== undefined) update.subtitle = cleanString(b.subtitle, 200);
+    if (b.badge !== undefined) update.badge = cleanString(b.badge, 40);
+    if (b.sortOrder !== undefined) update.sortOrder = toSafeNumber(b.sortOrder, 0, 0, 1000);
+    if (b.startsAt !== undefined) update.startsAt = cleanString(b.startsAt, 40);
+    if (b.expiresAt !== undefined) update.expiresAt = cleanString(b.expiresAt, 40);
+    if (b.imageUrl !== undefined) {
+      const u = cleanString(b.imageUrl, 2048);
+      if (u && !isSafePublicHttpsUrl(u)) {
+        return res.status(400).json({ error: 'Banner imageUrl must be a public HTTPS URL' });
+      }
+      update.imageUrl = u ? optimizeImageUrl(u, 1200) : '';
+    }
+    await db.collection('banners').doc(id).update(update);
+    appCache.del('catalog:banners');
+    res.json({ id, ...update });
+  } catch {
+    res.status(500).json({ error: 'Failed to update banner' });
+  }
+});
+
+app.delete('/api/admin/banners/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await db.collection('banners').doc(cleanString(req.params.id, 128)).delete();
+    appCache.del('catalog:banners');
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete banner' });
+  }
+});
+
+app.get('/api/catalog/categories', async (_req, res) => {
+  try {
+    const categories = await appCache.getOrLoad('catalog:categories', 60_000, async () => {
+      const snap = await db.collection('categories').limit(50).get();
+      return snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((c) => c.isActive !== false)
+        .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    });
+    res.json({ categories });
+  } catch {
+    res.status(500).json({ error: 'Failed to load categories' });
+  }
+});
+
+app.get('/api/admin/categories', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const snap = await db.collection('categories').limit(100).get();
+    const categories = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    res.json({ categories });
+  } catch {
+    res.status(500).json({ error: 'Failed to load admin categories' });
+  }
+});
+
+app.post('/api/admin/categories', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = cleanString(b.name, 60);
+    if (!name) return res.status(400).json({ error: 'Category name is required' });
+    const imageUrl = cleanString(b.imageUrl, 2048);
+    if (imageUrl && !isSafePublicHttpsUrl(imageUrl)) {
+      return res.status(400).json({ error: 'Category imageUrl must be a public HTTPS URL' });
+    }
+    const ts = nowIso();
+    const doc = {
+      name,
+      query: cleanString(b.query || name.toLowerCase(), 40),
+      imageUrl: imageUrl ? optimizeImageUrl(imageUrl, 400) : '',
+      sortOrder: toSafeNumber(b.sortOrder, 0, 0, 1000),
+      isActive: b.isActive !== false,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    const ref = await db.collection('categories').add(doc);
+    appCache.del('catalog:categories');
+    res.status(201).json({ category: { id: ref.id, ...doc } });
+  } catch {
+    res.status(500).json({ error: 'Failed to create category' });
+  }
+});
+
+app.patch('/api/admin/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = cleanString(req.params.id, 128);
+    const b = req.body || {};
+    const update = { updatedAt: nowIso() };
+    if (typeof b.isActive === 'boolean') update.isActive = b.isActive;
+    if (b.name !== undefined) update.name = cleanString(b.name, 60);
+    if (b.query !== undefined) update.query = cleanString(b.query, 40);
+    if (b.sortOrder !== undefined) update.sortOrder = toSafeNumber(b.sortOrder, 0, 0, 1000);
+    await db.collection('categories').doc(id).update(update);
+    appCache.del('catalog:categories');
+    res.json({ id, ...update });
+  } catch {
+    res.status(500).json({ error: 'Failed to update category' });
+  }
+});
+
+app.delete('/api/admin/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await db.collection('categories').doc(cleanString(req.params.id, 128)).delete();
+    appCache.del('catalog:categories');
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete category' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Customer Saved Addresses & Favorites
+// ---------------------------------------------------------------------------
+app.get('/api/me/addresses', requireAuth, async (req, res) => {
+  try {
+    const snap = await db
+      .collection('customer_addresses')
+      .doc(req.user.uid)
+      .collection('items')
+      .limit(10)
+      .get();
+    res.json({ addresses: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
+  } catch {
+    res.status(500).json({ error: 'Failed to load saved addresses' });
+  }
+});
+
+app.post('/api/me/addresses', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const line1 = cleanString(b.line1, 240);
+    const city = cleanString(b.city || 'Chakdaha', 80);
+    const pincode = cleanString(b.pincode, 12).replace(/\D/g, '');
+    if (!line1) return res.status(400).json({ error: 'Street address (line1) is required' });
+    if (pincode && !isValidIndianPincode(pincode)) {
+      return res.status(400).json({ error: 'Enter a valid 6-digit Indian pincode' });
+    }
+    const itemsCol = db
+      .collection('customer_addresses')
+      .doc(req.user.uid)
+      .collection('items');
+    const existing = await itemsCol.limit(11).get();
+    if (existing.size >= 10) {
+      return res.status(400).json({ error: 'Maximum 10 saved addresses allowed' });
+    }
+    const ts = nowIso();
+    const doc = {
+      label: cleanString(b.label || 'Home', 40),
+      line1,
+      landmark: cleanString(b.landmark, 120),
+      city,
+      pincode: pincode || '741222',
+      lat: Number.isFinite(Number(b.lat)) ? Number(b.lat) : null,
+      lng: Number.isFinite(Number(b.lng)) ? Number(b.lng) : null,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    const ref = await itemsCol.add(doc);
+    res.status(201).json({ address: { id: ref.id, ...doc } });
+  } catch {
+    res.status(500).json({ error: 'Failed to save address' });
+  }
+});
+
+app.delete('/api/me/addresses/:id', requireAuth, async (req, res) => {
+  try {
+    const id = cleanString(req.params.id, 128);
+    await db
+      .collection('customer_addresses')
+      .doc(req.user.uid)
+      .collection('items')
+      .doc(id)
+      .delete();
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete address' });
+  }
+});
+
+app.get('/api/me/favorites', requireAuth, async (req, res) => {
+  try {
+    const snap = await db
+      .collection('customer_favorites')
+      .doc(req.user.uid)
+      .collection('restaurants')
+      .limit(50)
+      .get();
+    res.json({ favorites: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
+  } catch {
+    res.status(500).json({ error: 'Failed to load favorites' });
+  }
+});
+
+app.post('/api/me/favorites', requireAuth, async (req, res) => {
+  try {
+    const restaurantId = cleanString(req.body?.restaurantId, 128);
+    if (!restaurantId) return res.status(400).json({ error: 'restaurantId is required' });
+    const restSnap = await db.collection('restaurants').doc(restaurantId).get();
+    if (!restSnap.exists) return res.status(404).json({ error: 'Restaurant not found' });
+    const rd = restSnap.data();
+    const doc = {
+      restaurantId,
+      name: cleanString(rd.name, 120),
+      cuisine: cleanString(rd.cuisine, 120),
+      imageUrl: cleanString(rd.imageUrl, 2048),
+      createdAt: nowIso(),
+    };
+    await db
+      .collection('customer_favorites')
+      .doc(req.user.uid)
+      .collection('restaurants')
+      .doc(restaurantId)
+      .set(doc);
+    res.status(201).json({ favorite: doc });
+  } catch {
+    res.status(500).json({ error: 'Failed to save favorite' });
+  }
+});
+
+app.delete('/api/me/favorites/:restaurantId', requireAuth, async (req, res) => {
+  try {
+    const restaurantId = cleanString(req.params.restaurantId, 128);
+    await db
+      .collection('customer_favorites')
+      .doc(req.user.uid)
+      .collection('restaurants')
+      .doc(restaurantId)
+      .delete();
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to remove favorite' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Multi-Restaurant Split Checkout (Strictly Separate Kitchen Orders)
+// ---------------------------------------------------------------------------
+app.post('/api/orders/multi', requireAuth, perCustomerOrderLimiter, async (req, res) => {
+  try {
+    const groups = groupItemsByRestaurant(req.body?.groups);
+    if (groups.length === 0 || groups.length > 5) {
+      return res.status(400).json({ error: 'Provide 1–5 restaurant groups with valid items' });
+    }
+    const addr = req.body?.deliveryAddress || {};
+    const deliveryAddress = {
+      label: cleanString(addr.label || 'Home', 40),
+      line1: cleanString(addr.line1, 240),
+      city: cleanString(addr.city || 'Chakdaha', 80),
+      pincode: cleanString(addr.pincode || '741222', 12),
+    };
+    if (!deliveryAddress.line1) {
+      return res.status(400).json({ error: 'Delivery address is required' });
+    }
+    const paymentMethod = req.body?.paymentMethod === 'UPI_RAZORPAY' ? 'UPI_RAZORPAY' : 'COD';
+    const notes = cleanString(req.body?.notes, 300);
+    const settings = await getSettings();
+    const rawDistanceKm = toSafeNumber(req.body?.distanceKm, 3, 0.5, 50);
+
+    // Pre-validate EVERY restaurant & menu item before creating any kitchen order
+    const prepared = [];
+    for (const g of groups) {
+      const restSnap = await db.collection('restaurants').doc(g.restaurantId).get();
+      if (!restSnap.exists || !restSnap.data().isApproved || !restSnap.data().isOpen) {
+        return res.status(400).json({ error: `Restaurant ${g.restaurantId} is unavailable or closed` });
+      }
+      const rest = restSnap.data();
+      const menuSnap = await db.collection('menu_items').where('restaurantId', '==', g.restaurantId).get();
+      const menuMap = new Map(menuSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      const items = [];
+      let subtotal = 0;
+      for (const reqItem of g.items) {
+        const menu = menuMap.get(reqItem.itemId);
+        if (!menu || !menu.isAvailable) {
+          return res.status(400).json({ error: `One or more items from ${rest.name} are unavailable` });
+        }
+        const lineTotal = Math.round(Number(menu.price) * reqItem.quantity * 100) / 100;
+        subtotal += lineTotal;
+        items.push({
+          itemId: menu.id,
+          name: menu.name,
+          price: Number(menu.price),
+          quantity: reqItem.quantity,
+          isVeg: Boolean(menu.isVeg),
+          lineTotal,
+        });
+      }
+      const feeCalc = calculateDeliveryFee(rawDistanceKm, subtotal, settings);
+      if (!feeCalc.allowed) {
+        return res.status(400).json({ error: `${rest.name}: ${feeCalc.reason}` });
+      }
+      const platformFee = toSafeNumber(settings.platformFee, 8, 0, 500);
+      const gstAmount = Math.round(((subtotal * Number(settings.gstFoodPct || 5)) / 100) * 100) / 100;
+      const totalAmount = Math.round((subtotal + feeCalc.fee + platformFee + gstAmount) * 100) / 100;
+      prepared.push({
+        restaurantId: g.restaurantId,
+        restaurant: rest,
+        items,
+        subtotal,
+        distanceKm: feeCalc.distanceKm,
+        deliveryFee: feeCalc.fee,
+        deliveryRuleLabel: feeCalc.ruleLabel,
+        platformFee,
+        gstAmount,
+        totalAmount,
+      });
+    }
+
+    const batchGroupId = `GRP-${Date.now().toString(36).toUpperCase()}`;
+    const ts = nowIso();
+    const createdOrders = [];
+    const batch = db.batch();
+
+    for (let i = 0; i < prepared.length; i++) {
+      const p = prepared[i];
+      const orderRef = db.collection('orders').doc();
+      const orderNumber = `TST-${Date.now().toString().slice(-6)}-${i + 1}${crypto.randomInt(10, 99)}`;
+      const pickupOtp = String(crypto.randomInt(1000, 9999));
+      const dropOtp = String(crypto.randomInt(1000, 9999));
+      const orderDoc = {
+        orderNumber,
+        batchGroupId,
+        customerId: req.user.uid,
+        customerName: cleanString(req.user.name || req.user.email || 'Tasty Customer', 100),
+        customerEmail: req.user.email || '',
+        restaurantId: p.restaurantId,
+        restaurantName: p.restaurant.name || 'Restaurant',
+        vendorId: p.restaurant.ownerId || '',
+        items: p.items,
+        subtotal: p.subtotal,
+        discountAmount: 0,
+        appliedCoupon: '',
+        cashbackRedeemed: 0,
+        distanceKm: p.distanceKm,
+        deliveryFee: p.deliveryFee,
+        deliveryRuleLabel: p.deliveryRuleLabel,
+        platformFee: p.platformFee,
+        gstAmount: p.gstAmount,
+        totalAmount: p.totalAmount,
+        paymentMethod,
+        paymentStatus: 'pending',
+        orderStatus: 'placed',
+        riderId: '',
+        riderName: '',
+        deliveryAddress,
+        notes,
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      batch.set(orderRef, orderDoc);
+      batch.set(orderRef.collection('secrets').doc('pickup'), { otp: pickupOtp, createdAt: ts });
+      batch.set(orderRef.collection('secrets').doc('drop'), { otp: dropOtp, createdAt: ts });
+      createdOrders.push({ id: orderRef.id, ...orderDoc, dropOtp });
+    }
+
+    await batch.commit();
+    for (const o of createdOrders) {
+      if (o.vendorId) {
+        void notifyOrderEvent({
+          recipientUid: o.vendorId,
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          statusLabel: `New order ₹${o.totalAmount} (${o.items.length} items)`,
+          title: `New Tasty Order ${o.orderNumber}`,
+          channelId: 'tasty_vendor_alarm',
+        });
+      }
+    }
+
+    const grandTotal = Math.round(createdOrders.reduce((s, o) => s + o.totalAmount, 0) * 100) / 100;
+    res.status(201).json({ batchGroupId, grandTotal, orders: createdOrders });
+  } catch (err) {
+    logJson('ERROR', 'multi_order_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Failed to place multi-restaurant order' });
   }
 });
 

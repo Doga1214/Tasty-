@@ -3704,13 +3704,17 @@ app.post('/api/admin/seed', requireAuth, requireAdmin, async (req, res) => {
 // ---------------------------------------------------------------------------
 app.get('/api/catalog/banners', async (_req, res) => {
   try {
-    const banners = await appCache.getOrLoad('catalog:banners', 30_000, async () => {
-      const snap = await db.collection('banners').limit(50).get();
-      return snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((b) => isBannerActiveNow(b))
-        .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
-    });
+    const banners = await appCache.getOrLoad(
+      'catalog:banners',
+      async () => {
+        const snap = await db.collection('banners').limit(50).get();
+        return snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((b) => isBannerActiveNow(b))
+          .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+      },
+      30_000
+    );
     res.json({ banners });
   } catch (err) {
     res.status(500).json({ error: 'Failed to load banners' });
@@ -3809,13 +3813,17 @@ app.delete('/api/admin/banners/:id', requireAuth, requireAdmin, async (req, res)
 
 app.get('/api/catalog/categories', async (_req, res) => {
   try {
-    const categories = await appCache.getOrLoad('catalog:categories', 60_000, async () => {
-      const snap = await db.collection('categories').limit(50).get();
-      return snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((c) => c.isActive !== false)
-        .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
-    });
+    const categories = await appCache.getOrLoad(
+      'catalog:categories',
+      async () => {
+        const snap = await db.collection('categories').limit(50).get();
+        return snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((c) => c.isActive !== false)
+          .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+      },
+      60_000
+    );
     res.json({ categories });
   } catch {
     res.status(500).json({ error: 'Failed to load categories' });

@@ -31,6 +31,7 @@ import {
 import { auth, googleProvider, apiRequest } from './firebase';
 
 const AdminConsole = lazy(() => import('./components/AdminConsole'));
+const WhatsAppLoginPage = lazy(() => import('./components/WhatsAppLoginPage'));
 
 const LUXURY_CATEGORIES = [
   { id: 'Biryani', label: 'Biryani', query: 'biryani', img: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=240&q=80' },
@@ -57,7 +58,11 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [view, setView] = useState('storefront'); // storefront | orders | admin
+  const [view, setView] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/login'
+      ? 'login'
+      : 'storefront'
+  ); // storefront | orders | admin | login
   const [toast, setToast] = useState(null);
 
   const [config, setConfig] = useState(null);
@@ -174,6 +179,10 @@ export default function App() {
     try {
       await signInWithPopup(auth, googleProvider);
       notify('Welcome to Tasty! Signed in successfully.');
+      setView('storefront');
+      if (window.location.pathname === '/login') {
+        window.history.replaceState({}, '', '/');
+      }
     } catch {
       setAuthError('Unable to sign in right now. Please try again in a browser tab.');
     }
@@ -346,6 +355,36 @@ export default function App() {
     return sorted;
   }, [restaurants, vegOnly, debouncedSearch, selectedCategory, sortBy]);
 
+  if (view === 'login') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[#30040B] flex items-center justify-center text-[#F0D9A0] text-sm font-semibold">
+            Loading Tasty Login...
+          </div>
+        }
+      >
+        <WhatsAppLoginPage
+          config={config}
+          onGoogleSignIn={handleSignIn}
+          onNotify={notify}
+          onBack={() => {
+            setView('storefront');
+            if (window.location.pathname === '/login') {
+              window.history.replaceState({}, '', '/');
+            }
+          }}
+          onSuccess={() => {
+            setView('storefront');
+            if (window.location.pathname === '/login') {
+              window.history.replaceState({}, '', '/');
+            }
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F3EA] text-[#292525]">
       {/* TASTY 3.0 Two-Level Luxury Burgundy & Champagne Gold Header */}
@@ -471,7 +510,12 @@ export default function App() {
               </div>
             ) : (
               <button
-                onClick={handleSignIn}
+                onClick={() => {
+                  setView('login');
+                  if (window.location.pathname !== '/login') {
+                    window.history.replaceState({}, '', '/login');
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F36B21] text-white text-xs sm:text-sm font-bold hover:bg-[#dc5b16] cursor-pointer shadow-sm transition"
               >
                 <LogIn className="w-4 h-4" />

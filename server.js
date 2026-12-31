@@ -10,9 +10,27 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import {
   isWhatsAppConfigured,
+  normalizeIndianPhone,
   sendWhatsAppOrderAlert,
+  sendWhatsAppOtp,
   sendPushNotification,
 } from './lib/notifications.js';
+import {
+  generateOtpCode,
+  getOtpPepper,
+  hashOtpCode,
+  verifyOtpHash,
+  buildPhoneUid,
+  maskPhoneForDisplay,
+} from './lib/whatsapp_auth.js';
+import {
+  isEmailOtpConfigured,
+  normalizeEmailAddress,
+  buildEmailDocKey,
+  buildEmailUid,
+  maskEmailForDisplay,
+  sendEmailOtp,
+} from './lib/email_auth.js';
 import {
   buildOrdersCsv,
   buildSettlementsCsv,
@@ -724,6 +742,7 @@ app.get('/api/config', async (_req, res) => {
         process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
       ),
       whatsappConfigured: isWhatsAppConfigured(),
+      emailOtpConfigured: isEmailOtpConfigured(),
       fcmReady: true,
       supportEmail: settings.supportEmail,
       supportPhone: settings.supportPhone,
@@ -903,6 +922,412 @@ app.post('/api/public/account-deletion', async (req, res) => {
 // ---------------------------------------------------------------------------
 // Authenticated User Routes
 // ---------------------------------------------------------------------------
+const whatsappOtpIpLimiter = createRateLimiter({
+  windowMs: 10 * 60_000,
+  max: 8,
+  keyFn: (req) => `waotp:${req.ip || 'anon'}`,
+  message: 'Too many OTP requests. Please wait 10 minutes before trying again.',
+});
+
+app.post('/api/auth/whatsapp/send-otp', whatsappOtpIpLimiter, async (req, res) => {
+  try {
+    const normalized = normalizeIndianPhone(req.body?.phone);
+    if (!normalized) {
+      return res.status(400).json({ error: 'Enter a valid 10-digit Indian mobile number.' });
+    }
+    if (!isWhatsAppConfigured()) {
+      return res.status(503).json({
+        configured: false,
+        error:
+          'WhatsApp OTP login is not configured yet. Please add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID on the server, or continue with Google Sign-In.',
+      });
+    }
+    const pepper = getOtpPepper();
+    if (!pepper || pepper.length < 8) {
+      return res.status(503).json({
+        configured: false,
+        error: 'WhatsApp OTP secret is not configured on the server.',
+      });
+    }
+
+    const challengeRef = db.collection('whatsapp_otp_challenges').doc(normalized);
+    const nowMs = Date.now();
+    const existing = await challengeRef.get();
+    if (existing.exists) {
+      const data = existing.data() || {};
+      const lastSentMs = Number(data.lastSentMs || 0);
+      if (nowMs - lastSentMs < 45_000) {
+        const waitSec = Math.ceil((45_000 - (nowMs - lastSentMs)) / 1000);
+        return res.status(429).json({
+          error: `Please wait ${waitSec}s before requesting another OTP.`,
+          retryAfterSec: waitSec,
+        });
+      }
+      const hourWindowMs = Number(data.hourWindowMs || nowMs);
+      const sentCountHour = nowMs - hourWindowMs > 3600_000 ? 0 : Number(data.sentCountHour || 0);
+      if (sentCountHour >= 5) {
+        return res.status(429).json({
+          error: 'Hourly OTP limit reached for this number. Please try again later.',
+        });
+      }
+    }
+
+    const otp = generateOtpCode();
+    const sendResult = await sendWhatsAppOtp({ toPhone: normalized, otp });
+    if (!sendResult.sent) {
+      logJson('WARNING', 'whatsapp_otp_send_failed', {
+        requestId: req.requestId,
+        status: sendResult.status || 0,
+        reason: sendResult.reason || 'provider_error',
+      });
+      return res.status(502).json({
+        error: 'Could not deliver OTP on WhatsApp right now. Please try again or use Google Sign-In.',
+      });
+    }
+
+    const prevData = existing.exists ? existing.data() || {} : {};
+    const prevWindow = Number(prevData.hourWindowMs || nowMs);
+    const sameWindow = nowMs - prevWindow <= 3600_000;
+    await challengeRef.set({
+      phone: normalized,
+      otpHash: hashOtpCode(normalized, otp, pepper),
+      expiresAtMs: nowMs + 5 * 60_000,
+      lastSentMs: nowMs,
+      hourWindowMs: sameWindow ? prevWindow : nowMs,
+      sentCountHour: sameWindow ? Number(prevData.sentCountHour || 0) + 1 : 1,
+      attempts: 0,
+      createdAt: nowIso(),
+    });
+
+    res.json({
+      ok: true,
+      maskedPhone: maskPhoneForDisplay(normalized),
+      expiresInSec: 300,
+      resendAfterSec: 45,
+    });
+  } catch (err) {
+    logJson('ERROR', 'whatsapp_send_otp_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Unable to send WhatsApp OTP right now.' });
+  }
+});
+
+app.post('/api/auth/whatsapp/verify-otp', whatsappOtpIpLimiter, async (req, res) => {
+  try {
+    const normalized = normalizeIndianPhone(req.body?.phone);
+    const otpInput = String(req.body?.otp || '').replace(/\D/g, '');
+    if (!normalized || otpInput.length !== 6) {
+      return res.status(400).json({ error: 'Enter a valid mobile number and 6-digit OTP.' });
+    }
+    if (!isWhatsAppConfigured()) {
+      return res.status(503).json({
+        configured: false,
+        error:
+          'WhatsApp OTP login is not configured yet. Please continue with Google Sign-In.',
+      });
+    }
+    const pepper = getOtpPepper();
+    if (!pepper || pepper.length < 8) {
+      return res.status(503).json({ configured: false, error: 'WhatsApp OTP secret is not configured.' });
+    }
+
+    const challengeRef = db.collection('whatsapp_otp_challenges').doc(normalized);
+    const nowMs = Date.now();
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(challengeRef);
+      if (!snap.exists) {
+        const e = new Error('OTP expired or not requested. Please request a new OTP.');
+        e.statusCode = 400;
+        throw e;
+      }
+      const data = snap.data() || {};
+      if (nowMs > Number(data.expiresAtMs || 0)) {
+        tx.delete(challengeRef);
+        const e = new Error('OTP has expired. Please request a new OTP.');
+        e.statusCode = 400;
+        throw e;
+      }
+      const attempts = Number(data.attempts || 0);
+      if (attempts >= 5) {
+        tx.delete(challengeRef);
+        const e = new Error('Too many wrong attempts. Please request a new OTP.');
+        e.statusCode = 429;
+        throw e;
+      }
+      const ok = verifyOtpHash(normalized, otpInput, data.otpHash, pepper);
+      if (!ok) {
+        tx.update(challengeRef, { attempts: attempts + 1 });
+        const e = new Error('Invalid OTP code. Please check WhatsApp and try again.');
+        e.statusCode = 401;
+        throw e;
+      }
+      // Single-use OTP: delete immediately upon verification
+      tx.delete(challengeRef);
+    });
+
+    const uid = buildPhoneUid(normalized);
+    const e164Phone = `+${normalized}`;
+    let isNewUser = false;
+    try {
+      await adminAuth.getUser(uid);
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') {
+        isNewUser = true;
+        await adminAuth.createUser({
+          uid,
+          phoneNumber: e164Phone,
+          displayName: `Tasty User ${normalized.slice(-4)}`,
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    const customToken = await adminAuth.createCustomToken(uid, {
+      authProvider: 'whatsapp',
+      phone_verified: true,
+    });
+
+    await db.collection('users_private').doc(uid).set(
+      {
+        uid,
+        phone: e164Phone,
+        authProvider: 'whatsapp',
+        updatedAt: nowIso(),
+      },
+      { merge: true }
+    );
+
+    await writeAuditLog({
+      actorUid: uid,
+      actorEmail: '',
+      action: 'auth.whatsapp_login',
+      targetType: 'user',
+      targetId: uid,
+      summary: `phone=${maskPhoneForDisplay(normalized)} isNewUser=${isNewUser}`,
+      requestId: req.requestId,
+    });
+
+    res.json({
+      customToken,
+      maskedPhone: maskPhoneForDisplay(normalized),
+      isNewUser,
+    });
+  } catch (err) {
+    if (err?.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    logJson('ERROR', 'whatsapp_verify_otp_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Could not verify OTP right now. Please try again.' });
+  }
+});
+
+app.post('/api/auth/email/send-otp', whatsappOtpIpLimiter, async (req, res) => {
+  try {
+    const normalized = normalizeEmailAddress(req.body?.email);
+    if (!normalized) {
+      return res.status(400).json({ error: 'Enter a valid email address (e.g. name@gmail.com).' });
+    }
+    if (normalized === ADMIN_EMAIL.toLowerCase()) {
+      return res.status(403).json({
+        error: 'Admin account must sign in with verified Google Sign-In.',
+      });
+    }
+    if (!isEmailOtpConfigured()) {
+      return res.status(503).json({
+        configured: false,
+        error:
+          'Email OTP gateway is not configured yet. Please add RESEND_API_KEY (or BREVO_API_KEY) and EMAIL_FROM on the server, or continue with Google Sign-In.',
+      });
+    }
+    const pepper =
+      process.env.EMAIL_OTP_SECRET ||
+      process.env.RESEND_API_KEY ||
+      process.env.BREVO_API_KEY ||
+      getOtpPepper();
+    if (!pepper || pepper.length < 8) {
+      return res.status(503).json({
+        configured: false,
+        error: 'Email OTP secret is not configured on the server.',
+      });
+    }
+
+    const docKey = buildEmailDocKey(normalized);
+    const challengeRef = db.collection('email_otp_challenges').doc(docKey);
+    const nowMs = Date.now();
+    const existing = await challengeRef.get();
+    if (existing.exists) {
+      const data = existing.data() || {};
+      const lastSentMs = Number(data.lastSentMs || 0);
+      if (nowMs - lastSentMs < 45_000) {
+        const waitSec = Math.ceil((45_000 - (nowMs - lastSentMs)) / 1000);
+        return res.status(429).json({
+          error: `Please wait ${waitSec}s before requesting another OTP.`,
+          retryAfterSec: waitSec,
+        });
+      }
+      const hourWindowMs = Number(data.hourWindowMs || nowMs);
+      const sentCountHour = nowMs - hourWindowMs > 3600_000 ? 0 : Number(data.sentCountHour || 0);
+      if (sentCountHour >= 5) {
+        return res.status(429).json({
+          error: 'Hourly OTP limit reached for this email. Please try again later.',
+        });
+      }
+    }
+
+    const otp = generateOtpCode();
+    const sendResult = await sendEmailOtp({ toEmail: normalized, otp });
+    if (!sendResult.sent) {
+      logJson('WARNING', 'email_otp_send_failed', {
+        requestId: req.requestId,
+        provider: sendResult.provider || 'none',
+        status: sendResult.status || 0,
+      });
+      return res.status(502).json({
+        error: 'Could not deliver OTP email right now. Please try again or use Google Sign-In.',
+      });
+    }
+
+    const prevData = existing.exists ? existing.data() || {} : {};
+    const prevWindow = Number(prevData.hourWindowMs || nowMs);
+    const sameWindow = nowMs - prevWindow <= 3600_000;
+    await challengeRef.set({
+      emailHash: docKey,
+      otpHash: hashOtpCode(normalized, otp, pepper),
+      expiresAtMs: nowMs + 5 * 60_000,
+      lastSentMs: nowMs,
+      hourWindowMs: sameWindow ? prevWindow : nowMs,
+      sentCountHour: sameWindow ? Number(prevData.sentCountHour || 0) + 1 : 1,
+      attempts: 0,
+      createdAt: nowIso(),
+    });
+
+    res.json({
+      ok: true,
+      maskedEmail: maskEmailForDisplay(normalized),
+      expiresInSec: 300,
+      resendAfterSec: 45,
+    });
+  } catch (err) {
+    logJson('ERROR', 'email_send_otp_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Unable to send email OTP right now.' });
+  }
+});
+
+app.post('/api/auth/email/verify-otp', whatsappOtpIpLimiter, async (req, res) => {
+  try {
+    const normalized = normalizeEmailAddress(req.body?.email);
+    const otpInput = String(req.body?.otp || '').replace(/\D/g, '');
+    if (!normalized || otpInput.length !== 6) {
+      return res.status(400).json({ error: 'Enter a valid email address and 6-digit OTP.' });
+    }
+    if (normalized === ADMIN_EMAIL.toLowerCase()) {
+      return res.status(403).json({
+        error: 'Admin account must sign in with verified Google Sign-In.',
+      });
+    }
+    if (!isEmailOtpConfigured()) {
+      return res.status(503).json({
+        configured: false,
+        error: 'Email OTP gateway is not configured yet. Please continue with Google Sign-In.',
+      });
+    }
+    const pepper =
+      process.env.EMAIL_OTP_SECRET ||
+      process.env.RESEND_API_KEY ||
+      process.env.BREVO_API_KEY ||
+      getOtpPepper();
+    if (!pepper || pepper.length < 8) {
+      return res.status(503).json({ configured: false, error: 'Email OTP secret is not configured.' });
+    }
+
+    const docKey = buildEmailDocKey(normalized);
+    const challengeRef = db.collection('email_otp_challenges').doc(docKey);
+    const nowMs = Date.now();
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(challengeRef);
+      if (!snap.exists) {
+        const e = new Error('OTP expired or not requested. Please request a new OTP.');
+        e.statusCode = 400;
+        throw e;
+      }
+      const data = snap.data() || {};
+      if (nowMs > Number(data.expiresAtMs || 0)) {
+        tx.delete(challengeRef);
+        const e = new Error('OTP has expired. Please request a new OTP.');
+        e.statusCode = 400;
+        throw e;
+      }
+      const attempts = Number(data.attempts || 0);
+      if (attempts >= 5) {
+        tx.delete(challengeRef);
+        const e = new Error('Too many wrong attempts. Please request a new OTP.');
+        e.statusCode = 429;
+        throw e;
+      }
+      const ok = verifyOtpHash(normalized, otpInput, data.otpHash, pepper);
+      if (!ok) {
+        tx.update(challengeRef, { attempts: attempts + 1 });
+        const e = new Error('Invalid OTP code. Please check your inbox and try again.');
+        e.statusCode = 401;
+        throw e;
+      }
+      tx.delete(challengeRef);
+    });
+
+    const uid = buildEmailUid(normalized);
+    let isNewUser = false;
+    try {
+      await adminAuth.getUser(uid);
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') {
+        isNewUser = true;
+        await adminAuth.createUser({
+          uid,
+          displayName: normalized.split('@')[0].slice(0, 40),
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    const customToken = await adminAuth.createCustomToken(uid, {
+      authProvider: 'email_otp',
+    });
+
+    await db.collection('users_private').doc(uid).set(
+      {
+        uid,
+        contactEmail: normalized,
+        authProvider: 'email_otp',
+        updatedAt: nowIso(),
+      },
+      { merge: true }
+    );
+
+    await writeAuditLog({
+      actorUid: uid,
+      actorEmail: '',
+      action: 'auth.email_otp_login',
+      targetType: 'user',
+      targetId: uid,
+      summary: `email=${maskEmailForDisplay(normalized)} isNewUser=${isNewUser}`,
+      requestId: req.requestId,
+    });
+
+    res.json({
+      customToken,
+      maskedEmail: maskEmailForDisplay(normalized),
+      isNewUser,
+    });
+  } catch (err) {
+    if (err?.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    logJson('ERROR', 'email_verify_otp_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Could not verify OTP right now. Please try again.' });
+  }
+});
+
 app.post('/api/me/sync', requireAuth, async (req, res) => {
   try {
     const uid = req.user.uid;

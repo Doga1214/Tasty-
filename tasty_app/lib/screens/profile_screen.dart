@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../state/cart_controller.dart';
+import '../theme/tasty_theme.dart';
+import 'whatsapp_login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final CartController cart;
@@ -17,49 +19,102 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cfg = cart.config;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F3EA),
+      backgroundColor: TastyColors.warmIvory,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF292525),
+        backgroundColor: TastyColors.burgundy,
+        foregroundColor: TastyColors.softGold,
         elevation: 0,
-        title: const Text(
-          'Profile & Legal',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Profile & Account', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text('WhatsApp Login, Support & Legal', style: TextStyle(fontSize: 11, color: TastyColors.champagneGold)),
+          ],
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1.5),
+          child: ColoredBox(
+            color: TastyColors.champagneGold,
+            child: SizedBox(height: 1.5, width: double.infinity),
+          ),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: TastyColors.deepWine,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TastyColors.champagneGold),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Quick Sign-In',
+                  style: TextStyle(color: TastyColors.softGold, fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Login fast using WhatsApp or Gmail OTP — no password needed.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => WhatsAppLoginScreen(
+                          brandName: cfg.brandName,
+                          launchCity: cfg.launchCity,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text('Login with WhatsApp / Gmail OTP'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: TastyColors.coralOrange,
+                    foregroundColor: TastyColors.white,
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE9E1D8)),
+              border: Border.all(color: TastyColors.lightBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Grievance Officer & Support',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.burgundy),
                 ),
                 const SizedBox(height: 6),
-                Text(cfg.grievanceOfficerName),
+                Text(cfg.grievanceOfficerName, style: const TextStyle(color: TastyColors.charcoal, fontWeight: FontWeight.w600)),
                 Text(
                   cfg.grievanceOfficerEmail,
-                  style: const TextStyle(color: Color(0xFF57534E), fontSize: 13),
+                  style: const TextStyle(color: TastyColors.mutedGrey, fontSize: 13),
                 ),
                 Text(
                   cfg.grievanceOfficerPhone,
-                  style: const TextStyle(color: Color(0xFF57534E), fontSize: 13),
+                  style: const TextStyle(color: TastyColors.mutedGrey, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'FSSAI: ${cfg.fssaiCentralLicense}  •  GSTIN: ${cfg.gstin}',
                   style: const TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF89817E),
+                    color: TastyColors.mutedGrey,
                   ),
                 ),
               ],
@@ -89,23 +144,23 @@ class ProfileScreen extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: danger ? const Color(0xFFFECACA) : const Color(0xFFE9E1D8),
+            color: danger ? const Color(0xFFFECACA) : TastyColors.lightBorder,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           leading: Icon(
             icon,
-            color: danger ? const Color(0xFFDC2626) : const Color(0xFF4A0712),
+            color: danger ? TastyColors.crimson : TastyColors.burgundy,
           ),
           title: Text(
             title,
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: danger ? const Color(0xFF991B1B) : const Color(0xFF292525),
+              color: danger ? TastyColors.crimson : TastyColors.charcoal,
             ),
           ),
-          trailing: const Icon(Icons.open_in_new, size: 18),
+          trailing: const Icon(Icons.open_in_new, size: 18, color: TastyColors.mutedGrey),
           onTap: () => _open(url),
         ),
       ),

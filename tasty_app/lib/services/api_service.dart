@@ -126,4 +126,74 @@ class ApiService {
     }
     return body;
   }
+
+  static Future<Map<String, dynamic>> sendWhatsAppOtp(String phone) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/auth/whatsapp/send-otp');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'phone': phone}),
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(body['error']?.toString() ?? 'Unable to send WhatsApp OTP');
+    }
+    return body;
+  }
+
+  static Future<Map<String, dynamic>> verifyWhatsAppOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/auth/whatsapp/verify-otp');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'phone': phone, 'otp': otp}),
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(body['error']?.toString() ?? 'Invalid WhatsApp OTP');
+    }
+    return body;
+  }
+
+  static Future<Map<String, dynamic>> sendEmailOtp(String email) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/auth/email/send-otp');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(body['error']?.toString() ?? 'Unable to send email OTP');
+    }
+    return body;
+  }
+
+  static Future<Map<String, dynamic>> verifyEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/auth/email/verify-otp');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'email': email, 'otp': otp}),
+        )
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(body['error']?.toString() ?? 'Invalid email OTP');
+    }
+    return body;
+  }
 }

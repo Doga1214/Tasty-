@@ -491,7 +491,7 @@ export default function AdminConsole({ onNotify, onCatalogChanged }) {
                   {r.imageUrl ? (
                     <img src={r.imageUrl} alt={r.name} className="w-16 h-16 rounded-xl object-cover border border-[#EAECEF]" />
                   ) : (
-                    <div className="w-16 h-16 rounded-xl bg-[#FC8019] flex items-center justify-center text-[#FC8019] font-bold text-lg">{r.name[0]}</div>
+                    <div className="w-16 h-16 rounded-xl bg-[#FFF3E8] flex items-center justify-center text-[#FC8019] font-bold text-lg">{r.name[0]}</div>
                   )}
                   <div className="min-w-0">
                     <div className="font-bold text-[#1C1C1C] truncate">{r.name}</div>

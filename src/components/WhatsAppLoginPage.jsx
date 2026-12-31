@@ -17,6 +17,9 @@ import { auth } from '../firebase';
 export default function WhatsAppLoginPage({
   config,
   onGoogleSignIn,
+  onGoogleRedirectSignIn,
+  authError,
+  authLoading,
   onSuccess,
   onBack,
   onNotify,
@@ -336,10 +339,10 @@ export default function WhatsAppLoginPage({
               </div>
             )}
 
-            {error && (
+            {(error || authError) && (
               <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
+                <span>{error || authError}</span>
               </div>
             )}
 
@@ -457,16 +460,29 @@ export default function WhatsAppLoginPage({
               <div className="h-px flex-1 bg-[#EAECEF]" />
             </div>
 
-            <button
-              type="button"
-              onClick={onGoogleSignIn}
-              className="w-full py-3 rounded-2xl bg-white border border-[#EAECEF] hover:border-[#EAECEF] text-[#1C1C1C] font-bold text-sm cursor-pointer transition inline-flex items-center justify-center gap-2 shadow-xs"
-            >
-              <span className="w-5 h-5 rounded-full bg-[#FC8019] text-white text-[11px] font-extrabold flex items-center justify-center">
-                G
-              </span>
-              Continue with Google (Instant)
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onGoogleSignIn}
+                disabled={authLoading}
+                className="w-full py-3 rounded-2xl bg-white border border-[#EAECEF] hover:border-[#FC8019] text-[#1C1C1C] font-bold text-sm cursor-pointer transition inline-flex items-center justify-center gap-2 shadow-xs disabled:opacity-60"
+              >
+                <span className="w-5 h-5 rounded-full bg-[#FC8019] text-white text-[11px] font-extrabold flex items-center justify-center">
+                  G
+                </span>
+                {authLoading ? 'Opening Google Sign-In...' : 'Continue with Google (Instant)'}
+              </button>
+              {onGoogleRedirectSignIn && (
+                <button
+                  type="button"
+                  onClick={onGoogleRedirectSignIn}
+                  disabled={authLoading}
+                  className="w-full py-2 text-[11.5px] font-bold text-[#686B78] hover:text-[#FC8019] cursor-pointer transition disabled:opacity-50"
+                >
+                  Popup nahi khul raha? Mobile Redirect Sign-In try karein &rarr;
+                </button>
+              )}
+            </div>
           </div>
 
           <p className="text-[11px] text-[#686B78] text-center pt-5">

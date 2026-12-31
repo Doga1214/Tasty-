@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import {
   Search,
   ShoppingBag,
@@ -49,6 +49,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
   const [view, setView] = useState(() =>
     typeof window !== 'undefined' && window.location.pathname === '/login'
       ? 'login'
@@ -182,13 +183,34 @@ export default function App() {
       return;
     }
     loadCatalog();
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          notify('Welcome to Tasty! Signed in successfully.');
+          setView('storefront');
+          if (window.location.pathname === '/login') window.history.replaceState({}, '', '/');
+        }
+      })
+      .catch((err) => {
+        const code = err?.code || 'auth/error';
+        setAuthError(`Google Sign-In failed (${code}). Please try again in Chrome.`);
+      });
+
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
         try {
           const synced = await apiRequest('/api/me/sync', { method: 'POST', body: JSON.stringify({}) });
-          setIsAdmin(Boolean(synced.isAdmin));
+          const adminFlag = Boolean(synced.isAdmin);
+          setIsAdmin(adminFlag);
           loadMyOrders();
+          setView((prev) => {
+            if (prev === 'login') {
+              if (window.location.pathname === '/login') window.history.replaceState({}, '', '/');
+              return adminFlag ? 'admin' : 'storefront';
+            }
+            return prev;
+          });
         } catch (err) {
           console.error(err);
         }
@@ -201,17 +223,51 @@ export default function App() {
       }
     });
     return () => unsub();
-  }, [loadCatalog, loadMyOrders]);
+  }, [loadCatalog, loadMyOrders, notify]);
+
+  async function handleRedirectSignIn() {
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      const code = err?.code || 'auth/error';
+      setAuthError(`Redirect Sign-In failed (${code}). Please open this link directly in Chrome.`);
+      setAuthLoading(false);
+    }
+  }
 
   async function handleSignIn() {
     setAuthError('');
+    setAuthLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
       notify('Welcome to Tasty! Signed in successfully.');
-      setView('storefront');
       if (window.location.pathname === '/login') window.history.replaceState({}, '', '/');
-    } catch {
-      setAuthError('Unable to sign in right now. Please try again in a browser tab.');
+    } catch (err) {
+      const code = err?.code || 'auth/error';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/web-storage-unsupported'
+      ) {
+        setAuthError(`Popup blocked (${code}). Switching to mobile redirect sign-in...`);
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirErr) {
+          const rCode = redirErr?.code || 'auth/error';
+          setAuthError(`Sign-In blocked (${rCode}). Please open directly in Chrome and tap "Mobile Redirect Sign-In".`);
+        }
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Sign-In window was closed. Tap again or use "Mobile Redirect Sign-In" below.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(`Domain not authorized (${window.location.hostname}). Contact admin.`);
+      } else {
+        setAuthError(`Google Sign-In error (${code}). Tap "Mobile Redirect Sign-In" below.`);
+      }
+    } finally {
+      setAuthLoading(false);
     }
   }
 
@@ -406,6 +462,9 @@ export default function App() {
         <WhatsAppLoginPage
           config={config}
           onGoogleSignIn={handleSignIn}
+          onGoogleRedirectSignIn={handleRedirectSignIn}
+          authError={authError}
+          authLoading={authLoading}
           onNotify={notify}
           onBack={() => {
             setView('storefront');

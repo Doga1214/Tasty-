@@ -897,6 +897,83 @@ app.get('/api/catalog/coupons', async (_req, res) => {
   }
 });
 
+app.get('/api/catalog/deals', async (req, res) => {
+  try {
+    const maxPrice = toSafeNumber(req.query.maxPrice, 299, 50, 2000);
+    const vegOnly = req.query.vegOnly === 'true';
+    const q = cleanString(req.query.q, 80).toLowerCase();
+    const baseDeals = await appCache.getOrLoad(
+      'catalog:deals:all',
+      async () => {
+        const [restSnap, menuSnap] = await Promise.all([
+          db.collection('restaurants').where('isApproved', '==', true).get(),
+          db.collection('menu_items').where('isAvailable', '==', true).limit(300).get(),
+        ]);
+        const restMap = new Map();
+        for (const d of restSnap.docs) {
+          const { ownerId, commissionPct, gstNumber, ...pub } = d.data();
+          if (pub.isOpen !== false) {
+            restMap.set(d.id, { id: d.id, ...pub });
+          }
+        }
+        const items = [];
+        for (const d of menuSnap.docs) {
+          const { vendorId, ...m } = d.data();
+          const rest = restMap.get(m.restaurantId);
+          if (!rest) continue;
+          const price = Number(m.price || 0);
+          const originalPrice = Number(m.originalPrice || m.mrp || 0);
+          const discountPct =
+            originalPrice > price && price > 0
+              ? Math.round(((originalPrice - price) / originalPrice) * 100)
+              : 0;
+          items.push({
+            id: d.id,
+            restaurantId: rest.id,
+            restaurantName: rest.name || 'Kitchen',
+            restaurantRating: Number(rest.rating || 4.5),
+            deliveryTimeMins: Number(rest.deliveryTimeMins || 30),
+            deliveryFee: Number(rest.deliveryFee || 0),
+            name: m.name || 'Dish',
+            description: m.description || '',
+            category: m.category || 'Recommended',
+            price,
+            originalPrice: originalPrice > price ? originalPrice : 0,
+            discountPct,
+            imageUrl: optimizeImageUrl(m.imageUrl || rest.imageUrl || ''),
+            isVeg: m.isVeg !== false,
+            isBestseller: Boolean(m.isBestseller),
+            isAvailable: true,
+          });
+        }
+        items.sort((a, b) => {
+          if (a.isBestseller !== b.isBestseller) return b.isBestseller ? 1 : -1;
+          if (b.discountPct !== a.discountPct) return b.discountPct - a.discountPct;
+          return a.price - b.price;
+        });
+        return items;
+      },
+      30_000
+    );
+
+    const filtered = baseDeals.filter((item) => {
+      if (item.price > maxPrice) return false;
+      if (vegOnly && !item.isVeg) return false;
+      if (q) {
+        const hay = `${item.name} ${item.category} ${item.restaurantName} ${item.description}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    res.json({ deals: filtered.slice(0, 40), maxPrice });
+  } catch (err) {
+    logJson('ERROR', 'deals_error', { requestId: req.requestId, error: err.message });
+    res.status(500).json({ error: 'Failed to load meal deals' });
+  }
+});
+
 app.post('/api/public/account-deletion', async (req, res) => {
   try {
     const name = cleanString(req.body?.name, 100);

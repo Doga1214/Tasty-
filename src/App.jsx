@@ -67,6 +67,7 @@ export default function App() {
 
   const [config, setConfig] = useState(null);
   const [restaurants, setRestaurants] = useState([]);
+  const [deals, setDeals] = useState([]);
   const [coupons, setCoupons] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [search, setSearch] = useState('');
@@ -116,14 +117,16 @@ export default function App() {
   const loadCatalog = useCallback(async () => {
     setLoadingCatalog(true);
     try {
-      const [cfg, rest, cp] = await Promise.all([
+      const [cfg, rest, cp, dl] = await Promise.all([
         fetch('/api/config').then((r) => r.json()),
         fetch('/api/catalog/restaurants').then((r) => r.json()),
         fetch('/api/catalog/coupons').then((r) => r.json()),
+        fetch('/api/catalog/deals?maxPrice=299').then((r) => r.json()).catch(() => ({ deals: [] })),
       ]);
       setConfig(cfg);
       setRestaurants(rest.restaurants || []);
       setCoupons(cp.coupons || []);
+      setDeals(dl.deals || []);
     } catch {
       notify('Could not load catalog right now.', 'error');
     } finally {
@@ -909,7 +912,7 @@ export default function App() {
               <div className="gold-divider" />
             </section>
 
-            {/* Section B: Food Categories Carousel */}
+            {/* Section B: Food Categories Carousel with FROM ₹ badges */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-luxury text-xl font-bold text-[#4A0712]">Explore by Craving</h2>
@@ -922,31 +925,131 @@ export default function App() {
                   </button>
                 )}
               </div>
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pt-1 pb-3">
                 {LUXURY_CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.query;
+                  const matchingDeals = deals.filter(
+                    (d) =>
+                      String(d.name || '').toLowerCase().includes(cat.query) ||
+                      String(d.category || '').toLowerCase().includes(cat.query)
+                  );
+                  const minPrice =
+                    matchingDeals.length > 0
+                      ? Math.min(...matchingDeals.map((d) => Number(d.price || 0)))
+                      : null;
                   return (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(active ? '' : cat.query)}
-                      className={`shrink-0 w-24 p-2 rounded-2xl border transition cursor-pointer flex flex-col items-center gap-2 ${
+                      className={`relative shrink-0 w-24 p-2 pb-4 rounded-2xl border transition cursor-pointer flex flex-col items-center gap-1.5 ${
                         active
                           ? 'bg-[#4A0712] border-[#D8B66B] text-[#F0D9A0] shadow-md -translate-y-0.5'
                           : 'bg-white border-[#E9E1D8] text-[#292525] hover:border-[#D8B66B]'
                       }`}
                     >
+                      <span className="text-[11px] font-extrabold leading-none">{cat.label}</span>
                       <img
                         src={cat.img}
                         alt={cat.label}
                         loading="lazy"
                         className="w-16 h-16 rounded-xl object-cover border border-[#E9E1D8]"
                       />
-                      <span className="text-xs font-bold">{cat.label}</span>
+                      <span className="absolute -bottom-2 px-2 py-0.5 rounded-full bg-[#4A0712] border border-[#D8B66B] text-[#F0D9A0] text-[9px] font-extrabold tracking-wide shadow-xs whitespace-nowrap">
+                        {minPrice !== null ? `FROM ₹${minPrice}` : 'EXPLORE'}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </section>
+
+            {/* Section C: Meals under ₹299 Quick-Add Grid */}
+            {deals.length > 0 && (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-luxury text-xl sm:text-2xl font-bold text-[#4A0712]">
+                    Meals under ₹299
+                  </h2>
+                  <span className="text-xs font-bold text-[#650D1C]">
+                    {deals.filter((d) => (!vegOnly || d.isVeg) && (!selectedCategory || `${d.name} ${d.category}`.toLowerCase().includes(selectedCategory))).length} dishes
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                  {deals
+                    .filter((d) => (!vegOnly || d.isVeg) && (!selectedCategory || `${d.name} ${d.category}`.toLowerCase().includes(selectedCategory)))
+                    .slice(0, 12)
+                    .map((d) => {
+                      const inCart = cart.find((c) => c.item.id === d.id);
+                      const restStub = {
+                        id: d.restaurantId,
+                        name: d.restaurantName,
+                        deliveryFee: d.deliveryFee,
+                      };
+                      const itemStub = {
+                        id: d.id,
+                        name: d.name,
+                        price: d.price,
+                        imageUrl: d.imageUrl,
+                        isVeg: d.isVeg,
+                      };
+                      return (
+                        <div key={d.id} className="space-y-1.5">
+                          <div className="relative aspect-square rounded-2xl overflow-hidden border border-[#E9E1D8] bg-white">
+                            {d.imageUrl ? (
+                              <img src={d.imageUrl} alt={d.name} loading="lazy" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-[#F0D9A0]/35 text-[#4A0712]">
+                                <ChefHat className="w-7 h-7" />
+                              </div>
+                            )}
+                            {d.isBestseller && (
+                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-[#4A0712] text-[10px] font-extrabold shadow-xs">
+                                Popular
+                              </span>
+                            )}
+                            <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-lg bg-[#4A0712] text-[#F0D9A0] text-[10px] font-bold inline-flex items-center gap-0.5">
+                              <Star className="w-2.5 h-2.5 fill-[#D8B66B] text-[#D8B66B]" /> {d.restaurantRating.toFixed(1)}
+                            </span>
+                            {inCart ? (
+                              <div className="absolute bottom-2 right-2 flex items-center gap-1.5 bg-[#F36B21] text-white rounded-full px-2 py-1 text-[10px] font-extrabold shadow-md">
+                                <button onClick={() => updateQty(d.id, -1)} className="cursor-pointer"><Minus className="w-3 h-3" /></button>
+                                <span>{inCart.quantity}</span>
+                                <button onClick={() => updateQty(d.id, 1)} className="cursor-pointer"><Plus className="w-3 h-3" /></button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => addToCart(restStub, itemStub)}
+                                className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-white text-[#F36B21] border border-[#E9E1D8] shadow-md flex items-center justify-center hover:scale-105 transition cursor-pointer"
+                                title={`Add ${d.name}`}
+                              >
+                                <Plus className="w-4 h-4 stroke-[3]" />
+                              </button>
+                            )}
+                          </div>
+                          <div className="px-0.5">
+                            <div className="text-[9px] uppercase font-bold text-[#89817E] truncate">{d.restaurantName}</div>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span className={`w-3 h-3 shrink-0 rounded-sm border flex items-center justify-center ${d.isVeg ? 'border-[#4A0712]' : 'border-[#B91C1C]'}`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${d.isVeg ? 'bg-[#D8B66B]' : 'bg-[#B91C1C]'}`} />
+                              </span>
+                              <span className="text-xs font-extrabold text-[#292525] truncate">{d.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <span className="px-1.5 py-0.5 rounded bg-[#F0D9A0] text-[#30040B] text-[11px] font-black">₹{d.price}</span>
+                              {d.originalPrice > d.price && (
+                                <span className="text-[10px] text-[#89817E] line-through">₹{d.originalPrice}</span>
+                              )}
+                            </div>
+                            <div className="text-[9.5px] font-bold text-[#650D1C] mt-0.5">
+                              {d.discountPct > 0 ? `Save ${d.discountPct}% on Tasty` : '5% Tasty Cashback'}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </section>
+            )}
 
             {/* Coupons Strip */}
             {coupons.length > 0 && (

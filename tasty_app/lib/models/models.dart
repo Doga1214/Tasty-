@@ -104,6 +104,129 @@ class MenuItem {
   }
 }
 
+class DealItem {
+  final String id;
+  final String restaurantId;
+  final String restaurantName;
+  final double restaurantRating;
+  final int deliveryTimeMins;
+  final double deliveryFee;
+  final String name;
+  final String description;
+  final String category;
+  final double price;
+  final double originalPrice;
+  final int discountPct;
+  final String imageUrl;
+  final bool isVeg;
+  final bool isBestseller;
+
+  const DealItem({
+    required this.id,
+    required this.restaurantId,
+    required this.restaurantName,
+    required this.restaurantRating,
+    required this.deliveryTimeMins,
+    required this.deliveryFee,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.price,
+    required this.originalPrice,
+    required this.discountPct,
+    required this.imageUrl,
+    required this.isVeg,
+    required this.isBestseller,
+  });
+
+  factory DealItem.fromJson(Map<String, dynamic> json) {
+    return DealItem(
+      id: (json['id'] ?? '').toString(),
+      restaurantId: (json['restaurantId'] ?? '').toString(),
+      restaurantName: (json['restaurantName'] ?? 'Kitchen').toString(),
+      restaurantRating: (json['restaurantRating'] is num)
+          ? (json['restaurantRating'] as num).toDouble()
+          : 4.5,
+      deliveryTimeMins: (json['deliveryTimeMins'] is num)
+          ? (json['deliveryTimeMins'] as num).toInt()
+          : 30,
+      deliveryFee: (json['deliveryFee'] is num)
+          ? (json['deliveryFee'] as num).toDouble()
+          : 29,
+      name: (json['name'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      category: (json['category'] ?? 'Recommended').toString(),
+      price: (json['price'] is num) ? (json['price'] as num).toDouble() : 0,
+      originalPrice: (json['originalPrice'] is num)
+          ? (json['originalPrice'] as num).toDouble()
+          : 0,
+      discountPct: (json['discountPct'] is num)
+          ? (json['discountPct'] as num).toInt()
+          : 0,
+      imageUrl: (json['imageUrl'] ?? '').toString(),
+      isVeg: json['isVeg'] != false,
+      isBestseller: json['isBestseller'] == true,
+    );
+  }
+
+  MenuItem toMenuItem() => MenuItem(
+        id: id,
+        restaurantId: restaurantId,
+        name: name,
+        description: description,
+        category: category,
+        price: price,
+        imageUrl: imageUrl,
+        isVeg: isVeg,
+        isAvailable: true,
+        isBestseller: isBestseller,
+      );
+
+  Restaurant toRestaurantStub() => Restaurant(
+        id: restaurantId,
+        name: restaurantName,
+        cuisine: category,
+        city: 'Chakdaha',
+        address: '',
+        imageUrl: imageUrl,
+        rating: restaurantRating,
+        reviewCount: 0,
+        deliveryTimeMins: deliveryTimeMins,
+        deliveryFee: deliveryFee,
+        minOrder: 99,
+        isVegOnly: isVeg,
+        isOpen: true,
+        isFeatured: isBestseller,
+        fssaiNumber: '',
+      );
+}
+
+class BannerItem {
+  final String id;
+  final String title;
+  final String subtitle;
+  final String badge;
+  final String imageUrl;
+
+  const BannerItem({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.imageUrl,
+  });
+
+  factory BannerItem.fromJson(Map<String, dynamic> json) {
+    return BannerItem(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? '').toString(),
+      badge: (json['badge'] ?? '').toString(),
+      imageUrl: (json['imageUrl'] ?? '').toString(),
+    );
+  }
+}
+
 class Coupon {
   final String id;
   final String code;

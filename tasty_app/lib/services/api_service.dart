@@ -61,6 +61,36 @@ class ApiService {
         .toList();
   }
 
+  static Future<List<DealItem>> fetchDeals({
+    int maxPrice = 299,
+    bool vegOnly = false,
+    String query = '',
+  }) async {
+    final params = <String, String>{'maxPrice': '$maxPrice'};
+    if (vegOnly) params['vegOnly'] = 'true';
+    if (query.trim().isNotEmpty) params['q'] = query.trim();
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/catalog/deals')
+        .replace(queryParameters: params);
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) return const [];
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['deals'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => DealItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<BannerItem>> fetchBanners() async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/catalog/banners');
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) return const [];
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = (data['banners'] as List<dynamic>? ?? []);
+    return list
+        .map((e) => BannerItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   static Future<List<Map<String, dynamic>>> fetchMyOrders(String idToken) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/orders/mine');
     final res = await http

@@ -4,6 +4,7 @@ import 'screens/home_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/profile_screen.dart';
 import 'state/cart_controller.dart';
+import 'theme/tasty_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,13 +33,7 @@ class _TastyAppState extends State<TastyApp> {
     return MaterialApp(
       title: 'Tasty',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFEA580C),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
+      theme: buildTastyLuxuryTheme(),
       home: ListenableBuilder(
         listenable: _cart,
         builder: (context, _) {
@@ -52,40 +47,53 @@ class _TastyAppState extends State<TastyApp> {
             ProfileScreen(cart: _cart),
           ];
           return Scaffold(
+            backgroundColor: TastyColors.warmIvory,
             body: IndexedStack(index: _tabIndex, children: screens),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _tabIndex,
-              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-              destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.restaurant_menu_outlined),
-                  selectedIcon: Icon(Icons.restaurant_menu),
-                  label: 'Restaurants',
+            bottomNavigationBar: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: TastyColors.white,
+                border: Border(
+                  top: BorderSide(color: TastyColors.champagneGold, width: 1),
                 ),
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: _cart.totalCount > 0,
-                    label: Text('${_cart.totalCount}'),
-                    child: const Icon(Icons.shopping_cart_outlined),
+              ),
+              child: NavigationBar(
+                selectedIndex: _tabIndex,
+                onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.storefront_outlined),
+                    selectedIcon: Icon(Icons.storefront),
+                    label: 'Explore',
                   ),
-                  selectedIcon: Badge(
-                    isLabelVisible: _cart.totalCount > 0,
-                    label: Text('${_cart.totalCount}'),
-                    child: const Icon(Icons.shopping_cart),
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: _cart.totalCount > 0,
+                      backgroundColor: TastyColors.coralOrange,
+                      textColor: TastyColors.white,
+                      label: Text('${_cart.totalCount}'),
+                      child: const Icon(Icons.shopping_bag_outlined),
+                    ),
+                    selectedIcon: Badge(
+                      isLabelVisible: _cart.totalCount > 0,
+                      backgroundColor: TastyColors.coralOrange,
+                      textColor: TastyColors.white,
+                      label: Text('${_cart.totalCount}'),
+                      child: const Icon(Icons.shopping_bag),
+                    ),
+                    label: 'Cart',
                   ),
-                  label: 'Cart',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long),
-                  label: 'Orders',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: 'Profile',
-                ),
-              ],
+                  const NavigationDestination(
+                    icon: Icon(Icons.receipt_long_outlined),
+                    selectedIcon: Icon(Icons.receipt_long),
+                    label: 'Orders',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.person_outline),
+                    selectedIcon: Icon(Icons.person),
+                    label: 'Profile',
+                  ),
+                ],
+              ),
             ),
           );
         },

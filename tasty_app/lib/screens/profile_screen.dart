@@ -17,10 +17,10 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cfg = cart.config;
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAF9),
+      backgroundColor: const Color(0xFFF7F3EA),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1C1917),
+        foregroundColor: const Color(0xFF292525),
         elevation: 0,
         title: const Text(
           'Profile & Legal',
@@ -35,7 +35,7 @@ class ProfileScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE7E5E4)),
+              border: Border.all(color: const Color(0xFFE9E1D8)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,7 +59,7 @@ class ProfileScreen extends StatelessWidget {
                   'FSSAI: ${cfg.fssaiCentralLicense}  •  GSTIN: ${cfg.gstin}',
                   style: const TextStyle(
                     fontSize: 11,
-                    color: Color(0xFF78716C),
+                    color: Color(0xFF89817E),
                   ),
                 ),
               ],
@@ -89,20 +89,20 @@ class ProfileScreen extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: danger ? const Color(0xFFFECACA) : const Color(0xFFE7E5E4),
+            color: danger ? const Color(0xFFFECACA) : const Color(0xFFE9E1D8),
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           leading: Icon(
             icon,
-            color: danger ? const Color(0xFFDC2626) : const Color(0xFFEA580C),
+            color: danger ? const Color(0xFFDC2626) : const Color(0xFF4A0712),
           ),
           title: Text(
             title,
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: danger ? const Color(0xFF991B1B) : const Color(0xFF1C1917),
+              color: danger ? const Color(0xFF991B1B) : const Color(0xFF292525),
             ),
           ),
           trailing: const Icon(Icons.open_in_new, size: 18),

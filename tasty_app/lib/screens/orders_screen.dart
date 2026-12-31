@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../services/api_service.dart';
 import '../state/cart_controller.dart';
+import '../theme/tasty_theme.dart';
 
 class OrdersScreen extends StatefulWidget {
   final CartController cart;
@@ -17,6 +18,7 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   final TextEditingController _tokenCtrl = TextEditingController();
   bool _loading = false;
+  String? _cancellingId;
   String? _error;
   List<Map<String, dynamic>> _orders = const [];
   Map<String, dynamic>? _activeTracking;
@@ -46,12 +48,40 @@ class _OrdersScreenState extends State<OrdersScreen> {
         _orders = list;
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = 'Unable to load orders right now. Please sign in and try again.';
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _cancelOrder(String orderId, String orderNumber) async {
+    final token = _tokenCtrl.text.trim();
+    if (token.isEmpty) return;
+    setState(() => _cancellingId = orderId);
+    try {
+      final res = await ApiService.cancelOrder(orderId, token);
+      if (!mounted) return;
+      final refunded = (res['refundedCashback'] is num) ? (res['refundedCashback'] as num).toDouble() : 0;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: TastyColors.burgundy,
+          content: Text(
+            refunded > 0
+                ? 'Order $orderNumber cancelled (₹$refunded cashback refunded).'
+                : 'Order $orderNumber cancelled.',
+            style: const TextStyle(color: TastyColors.softGold),
+          ),
+        ),
+      );
+      await _loadOrders();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _cancellingId = null);
     }
   }
 
@@ -93,22 +123,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final lng = (loc?['lng'] is num) ? (loc!['lng'] as num).toDouble() : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAF9),
+      backgroundColor: TastyColors.warmIvory,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1C1917),
+        backgroundColor: TastyColors.burgundy,
+        foregroundColor: TastyColors.softGold,
         elevation: 0,
-        title: const Text(
-          'Orders & Live Tracking',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Orders & Tracking', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text('Live status & Drop OTP', style: TextStyle(fontSize: 11, color: TastyColors.champagneGold)),
+          ],
         ),
         actions: [
           if (_orders.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh, color: TastyColors.champagneGold),
               onPressed: _loadOrders,
             ),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1.5),
+          child: ColoredBox(color: TastyColors.champagneGold, child: SizedBox(height: 1.5, width: double.infinity)),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -116,30 +153,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE7E5E4)),
+              color: TastyColors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TastyColors.lightBorder),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Track Your Order & Drop OTP',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.burgundy),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Sign in on ${widget.cart.config.brandName} to view order history, live rider GPS updates (${widget.cart.config.launchCity} 18 km), and your 4-digit Drop OTP.',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                  style: const TextStyle(fontSize: 12, color: TastyColors.mutedGrey),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _tokenCtrl,
                   obscureText: true,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Session ID Token (for testing)',
                     isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -148,7 +184,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFEA580C),
+                          backgroundColor: TastyColors.coralOrange,
+                          foregroundColor: TastyColors.white,
                         ),
                         onPressed: _loading ? null : _loadOrders,
                         icon: const Icon(Icons.sync, size: 18),
@@ -157,6 +194,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: TastyColors.burgundy,
+                        side: const BorderSide(color: TastyColors.champagneGold),
+                      ),
                       onPressed: _openWebOrders,
                       icon: const Icon(Icons.open_in_new, size: 16),
                       label: const Text('Web'),
@@ -167,7 +208,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _error!,
-                    style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: TastyColors.crimson, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ],
               ],
@@ -178,9 +219,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFED7AA)),
+                color: TastyColors.deepWine,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: TastyColors.champagneGold),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,12 +231,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     children: [
                       Text(
                         'Live: ${tracking['orderNumber'] ?? tracking['orderId'] ?? ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF9A3412)),
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: TastyColors.softGold),
                       ),
                       Chip(
+                        backgroundColor: TastyColors.champagneGold,
                         label: Text(
                           '${tracking['orderStatus'] ?? ''}'.toUpperCase(),
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: TastyColors.deepWine),
                         ),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -204,19 +246,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Rider: ${tracking['riderName'] ?? 'Assigning soon...'}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF7C2D12)),
+                    style: const TextStyle(fontSize: 12, color: TastyColors.softGold),
                   ),
                   const SizedBox(height: 6),
                   if (lat != null && lng != null)
                     TextButton.icon(
                       onPressed: () => _openMap(lat, lng),
-                      icon: const Icon(Icons.location_on, size: 18, color: Color(0xFFEA580C)),
-                      label: Text('Open Rider Pin (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})'),
+                      icon: const Icon(Icons.location_on, size: 18, color: TastyColors.coralOrange),
+                      label: Text(
+                        'Open Rider Pin (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})',
+                        style: const TextStyle(color: TastyColors.champagneGold, fontWeight: FontWeight.w700),
+                      ),
                     )
                   else
                     const Text(
                       'Waiting for live GPS ping from assigned rider...',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF78716C)),
+                      style: TextStyle(fontSize: 12, color: TastyColors.mutedGrey),
                     ),
                 ],
               ),
@@ -225,30 +270,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const SizedBox(height: 16),
           const Text(
             'Order History',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.burgundy),
           ),
           const SizedBox(height: 8),
           if (_orders.isEmpty)
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE7E5E4)),
+                color: TastyColors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: TastyColors.lightBorder),
               ),
               child: const Column(
                 children: [
-                  Icon(Icons.receipt_long_outlined, size: 36, color: Color(0xFFA8A29E)),
+                  Icon(Icons.receipt_long_outlined, size: 36, color: TastyColors.champagneGold),
                   SizedBox(height: 8),
                   Text(
                     'No orders loaded yet.',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF44403C)),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: TastyColors.charcoal),
                   ),
                   SizedBox(height: 4),
                   Text(
                     'Sign in above or place an order to see live status & Drop OTP here.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF78716C)),
+                    style: TextStyle(fontSize: 12, color: TastyColors.mutedGrey),
                   ),
                 ],
               ),
@@ -256,16 +301,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
           else
             ..._orders.map((o) {
               final id = (o['id'] ?? '').toString();
+              final orderNumber = (o['orderNumber'] ?? '').toString();
               final status = (o['orderStatus'] ?? 'placed').toString();
               final dropOtp = (o['dropOtp'] ?? '').toString();
               final isActive = !['delivered', 'cancelled'].contains(status);
+              final canCancel = ['placed', 'accepted'].contains(status);
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE7E5E4)),
+                  color: TastyColors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: TastyColors.lightBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,50 +322,64 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${o['restaurantName'] ?? 'Restaurant'} (${o['orderNumber'] ?? ''})',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            '${o['restaurantName'] ?? 'Restaurant'} ($orderNumber)',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: TastyColors.charcoal),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Text(
                           '₹${o['totalAmount'] ?? 0}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEA580C)),
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: TastyColors.burgundy),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Status: ${status.replaceAll('_', ' ').toUpperCase()}  •  Payment: ${o['paymentMethod'] ?? 'COD'}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                      style: const TextStyle(fontSize: 12, color: TastyColors.mutedGrey),
                     ),
                     if (isActive && dropOtp.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: TastyColors.softGold.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                          border: Border.all(color: TastyColors.champagneGold),
                         ),
                         child: Text(
                           'Drop OTP (Share with rider at delivery): $dropOtp',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF065F46),
+                            color: TastyColors.burgundy,
                           ),
                         ),
                       ),
                     ],
                     if (isActive) ...[
                       const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => _trackOrder(id),
-                          icon: const Icon(Icons.radar, size: 16),
-                          label: const Text('Track Live'),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (canCancel)
+                            TextButton.icon(
+                              onPressed: _cancellingId == id ? null : () => _cancelOrder(id, orderNumber),
+                              icon: const Icon(Icons.cancel_outlined, size: 16, color: TastyColors.crimson),
+                              label: Text(
+                                _cancellingId == id ? 'Cancelling...' : 'Cancel',
+                                style: const TextStyle(color: TastyColors.crimson, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          TextButton.icon(
+                            onPressed: () => _trackOrder(id),
+                            icon: const Icon(Icons.radar, size: 16, color: TastyColors.burgundy),
+                            label: const Text(
+                              'Track Live',
+                              style: TextStyle(color: TastyColors.burgundy, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],

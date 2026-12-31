@@ -17,10 +17,41 @@ import {
   ExternalLink,
   AlertCircle,
   CheckCircle2,
+  ChefHat,
+  SlidersHorizontal,
+  Sparkles,
+  Zap,
+  Award,
+  Tag,
+  Lock,
+  Bell,
+  ChevronDown,
+  Wallet,
 } from 'lucide-react';
 import { auth, googleProvider, apiRequest } from './firebase';
 
 const AdminConsole = lazy(() => import('./components/AdminConsole'));
+
+const LUXURY_CATEGORIES = [
+  { id: 'Biryani', label: 'Biryani', query: 'biryani', img: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Pizza', label: 'Pizza', query: 'pizza', img: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Burger', label: 'Burger', query: 'burger', img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Momos', label: 'Momos', query: 'momo', img: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Rolls', label: 'Rolls', query: 'roll', img: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Chinese', label: 'Chinese', query: 'noodle', img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Snacks', label: 'Snacks', query: 'snack', img: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Desserts', label: 'Desserts', query: 'dessert', img: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=240&q=80' },
+  { id: 'Beverages', label: 'Drinks', query: 'tea', img: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=240&q=80' },
+];
+
+const ORDER_STEPS = [
+  'placed',
+  'accepted',
+  'preparing',
+  'ready',
+  'picked_up',
+  'delivered',
+];
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -35,6 +66,8 @@ export default function App() {
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sortBy, setSortBy] = useState('recommended');
   const [vegOnly, setVegOnly] = useState(false);
   const [activeRestaurant, setActiveRestaurant] = useState(null);
   const [menuItems, setMenuItems] = useState([]);
@@ -49,6 +82,7 @@ export default function App() {
   const [distanceKm, setDistanceKm] = useState(4);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [cancellingId, setCancellingId] = useState('');
 
   const [myOrders, setMyOrders] = useState([]);
   const [walletBalance, setWalletBalance] = useState(0);
@@ -85,7 +119,7 @@ export default function App() {
       setConfig(cfg);
       setRestaurants(rest.restaurants || []);
       setCoupons(cp.coupons || []);
-    } catch (err) {
+    } catch {
       notify('Could not load catalog right now.', 'error');
     } finally {
       setLoadingCatalog(false);
@@ -129,7 +163,7 @@ export default function App() {
         setMyOrders([]);
         setWalletBalance(0);
         setUseCashback(false);
-        if (view === 'admin') setView('storefront');
+        setView((prev) => (prev === 'admin' ? 'storefront' : prev));
       }
     });
     return () => unsub();
@@ -139,7 +173,7 @@ export default function App() {
     setAuthError('');
     try {
       await signInWithPopup(auth, googleProvider);
-      notify('Signed in successfully!');
+      notify('Welcome to Tasty! Signed in successfully.');
     } catch {
       setAuthError('Unable to sign in right now. Please try again in a browser tab.');
     }
@@ -151,7 +185,7 @@ export default function App() {
     try {
       const data = await fetch(`/api/catalog/restaurants/${rest.id}`).then((r) => r.json());
       setMenuItems(data.menuItems || []);
-    } catch (err) {
+    } catch {
       notify('Failed to load menu.', 'error');
     } finally {
       setLoadingMenu(false);
@@ -178,6 +212,23 @@ export default function App() {
         .map((c) => (c.item.id === itemId ? { ...c, quantity: c.quantity + delta } : c))
         .filter((c) => c.quantity > 0)
     );
+  }
+
+  async function handleCancelOrder(order) {
+    if (!window.confirm(`Cancel order ${order.orderNumber}? Any used cashback will be refunded automatically.`)) {
+      return;
+    }
+    setCancellingId(order.id);
+    try {
+      const res = await apiRequest(`/api/orders/${order.id}/cancel`, { method: 'POST' });
+      const refundNote = res.refundedCashback > 0 ? ` (₹${res.refundedCashback} cashback refunded)` : '';
+      notify(`Order ${order.orderNumber} cancelled${refundNote}.`);
+      await loadMyOrders();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setCancellingId('');
+    }
   }
 
   const cartCount = cart.reduce((s, c) => s + c.quantity, 0);
@@ -274,8 +325,8 @@ export default function App() {
   }
 
   const filteredRestaurants = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return restaurants.filter((r) => {
+    const q = (debouncedSearch || selectedCategory).trim().toLowerCase();
+    const list = restaurants.filter((r) => {
       if (vegOnly && !r.isVegOnly) return false;
       if (!q) return true;
       return (
@@ -284,72 +335,135 @@ export default function App() {
         String(r.city || '').toLowerCase().includes(q)
       );
     });
-  }, [restaurants, vegOnly, debouncedSearch]);
+    const sorted = [...list];
+    if (sortBy === 'fastest') {
+      sorted.sort((a, b) => Number(a.deliveryTimeMins || 35) - Number(b.deliveryTimeMins || 35));
+    } else if (sortBy === 'rating') {
+      sorted.sort((a, b) => Number(b.rating || 4.5) - Number(a.rating || 4.5));
+    } else if (sortBy === 'lowest_fee') {
+      sorted.sort((a, b) => Number(a.deliveryFee || 0) - Number(b.deliveryFee || 0));
+    }
+    return sorted;
+  }, [restaurants, vegOnly, debouncedSearch, selectedCategory, sortBy]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <button onClick={() => { setView('storefront'); setActiveRestaurant(null); }} className="flex items-center gap-2 cursor-pointer">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white font-black flex items-center justify-center shadow-sm">
-                T
+    <div className="min-h-screen flex flex-col bg-[#F7F3EA] text-[#292525]">
+      {/* TASTY 3.0 Two-Level Luxury Burgundy & Champagne Gold Header */}
+      <header className="sticky top-0 z-30 bg-[#4A0712] text-white shadow-lg">
+        {/* Level 1: Brand, Location, Nav, Actions */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 min-w-0">
+            <button
+              onClick={() => { setView('storefront'); setActiveRestaurant(null); }}
+              className="flex items-center gap-2.5 cursor-pointer shrink-0 group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#30040B] border border-[#D8B66B]/70 text-[#D8B66B] flex items-center justify-center shadow-sm group-hover:border-[#F0D9A0] transition">
+                <ChefHat className="w-5 h-5" />
               </div>
-              <div className="text-left leading-tight">
-                <div className="font-extrabold text-lg text-stone-900 tracking-tight">{config?.brandName || 'Tasty'}</div>
-                <div className="text-[11px] font-medium text-stone-500">Multi-Restaurant Delivery</div>
+              <div className="text-left leading-none">
+                <div className="font-luxury font-extrabold text-xl tracking-wide text-[#F0D9A0]">
+                  {(config?.brandName || 'TASTY').toUpperCase()}
+                </div>
+                <div className="text-[10px] font-medium tracking-wider text-[#D8B66B]/90 mt-0.5 uppercase">
+                  Food &bull; Faster &bull; Near You
+                </div>
               </div>
             </button>
 
-            <nav className="hidden md:flex items-center gap-1">
-              <button
-                onClick={() => setView('storefront')}
-                className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer ${view === 'storefront' ? 'bg-orange-50 text-orange-700' : 'text-stone-600 hover:bg-stone-100'}`}
-              >
-                <span className="inline-flex items-center gap-1.5"><Store className="w-4 h-4" /> Restaurants</span>
-              </button>
-              {user && (
-                <button
-                  onClick={() => { setView('orders'); loadMyOrders(); }}
-                  className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer ${view === 'orders' ? 'bg-orange-50 text-orange-700' : 'text-stone-600 hover:bg-stone-100'}`}
-                >
-                  <span className="inline-flex items-center gap-1.5"><Receipt className="w-4 h-4" /> My Orders</span>
-                </button>
-              )}
-              {isAdmin && (
-                <button
-                  onClick={() => setView('admin')}
-                  className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer ${view === 'admin' ? 'bg-orange-600 text-white' : 'text-orange-700 bg-orange-50 hover:bg-orange-100'}`}
-                >
-                  <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Admin Console</span>
-                </button>
-              )}
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2.5">
+            {/* Location Selector Pill */}
             <button
               onClick={() => setCartOpen(true)}
-              className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-sm font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+              className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#30040B]/80 border border-[#D8B66B]/30 hover:border-[#D8B66B]/60 transition cursor-pointer max-w-[230px]"
+              title="Change delivery location & distance"
             >
-              <ShoppingCart className="w-4 h-4 text-orange-600" />
+              <MapPin className="w-4 h-4 text-[#D8B66B] shrink-0" />
+              <div className="text-left min-w-0">
+                <div className="text-[9px] uppercase tracking-wider text-[#D8B66B]/80 font-semibold leading-none">Deliver To</div>
+                <div className="text-xs font-semibold text-white truncate mt-0.5">
+                  {addressCity || config?.launchCity || 'Chakdaha'} &bull; {maxKm} km
+                </div>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-[#D8B66B] shrink-0" />
+            </button>
+          </div>
+
+          <nav className="hidden md:flex items-center gap-1">
+            <button
+              onClick={() => { setView('storefront'); setActiveRestaurant(null); }}
+              className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer transition ${
+                view === 'storefront'
+                  ? 'bg-[#650D1C] text-[#F0D9A0] border border-[#D8B66B]/40'
+                  : 'text-white/80 hover:text-white hover:bg-[#30040B]/60'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5"><Store className="w-4 h-4" /> Explore</span>
+            </button>
+            {user && (
+              <button
+                onClick={() => { setView('orders'); loadMyOrders(); }}
+                className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer transition ${
+                  view === 'orders'
+                    ? 'bg-[#650D1C] text-[#F0D9A0] border border-[#D8B66B]/40'
+                    : 'text-white/80 hover:text-white hover:bg-[#30040B]/60'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5"><Receipt className="w-4 h-4" /> Orders</span>
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                onClick={() => setView('admin')}
+                className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold cursor-pointer transition ${
+                  view === 'admin'
+                    ? 'bg-[#D8B66B] text-[#30040B]'
+                    : 'text-[#F0D9A0] bg-[#30040B] border border-[#D8B66B]/40 hover:bg-[#650D1C]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Admin</span>
+              </button>
+            )}
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {user && (
+              <button
+                onClick={() => { setView('orders'); loadMyOrders(); }}
+                className="relative p-2 rounded-xl bg-[#30040B]/70 border border-[#D8B66B]/25 text-[#F0D9A0] hover:border-[#D8B66B]/60 cursor-pointer"
+                title="Order Updates"
+              >
+                <Bell className="w-4 h-4" />
+                {myOrders.some((o) => !['delivered', 'cancelled'].includes(o.orderStatus)) && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F36B21]" />
+                )}
+              </button>
+            )}
+
+            <button
+              onClick={() => setCartOpen(true)}
+              className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#30040B]/80 border border-[#D8B66B]/40 text-sm font-semibold text-[#F0D9A0] hover:border-[#F0D9A0] cursor-pointer transition"
+            >
+              <ShoppingCart className="w-4 h-4 text-[#D8B66B]" />
               <span className="hidden sm:inline">Cart</span>
               {cartCount > 0 && (
-                <span className="px-1.5 py-0.5 text-[11px] bg-orange-600 text-white rounded-full font-bold leading-none">
+                <span className="px-1.5 py-0.5 text-[11px] bg-[#F36B21] text-white rounded-full font-bold leading-none">
                   {cartCount}
                 </span>
               )}
             </button>
 
             {user ? (
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline text-sm font-semibold text-stone-700 max-w-[140px] truncate">
-                  {user.displayName || user.email}
-                </span>
+              <div className="flex items-center gap-1.5">
+                <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#30040B]/60 border border-[#D8B66B]/25">
+                  <span className="w-6 h-6 rounded-full bg-[#D8B66B] text-[#30040B] text-xs font-extrabold flex items-center justify-center">
+                    {(user.displayName || user.email || 'T')[0].toUpperCase()}
+                  </span>
+                  <span className="text-xs font-semibold text-white/95 max-w-[100px] truncate">
+                    {user.displayName || user.email}
+                  </span>
+                </div>
                 <button
                   onClick={() => signOut(auth)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-sm font-semibold text-stone-600 hover:bg-stone-100 cursor-pointer"
+                  className="p-2 rounded-xl text-[#D8B66B] hover:bg-[#30040B] cursor-pointer"
                   title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
@@ -358,22 +472,70 @@ export default function App() {
             ) : (
               <button
                 onClick={handleSignIn}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F36B21] text-white text-xs sm:text-sm font-bold hover:bg-[#dc5b16] cursor-pointer shadow-sm transition"
               >
                 <LogIn className="w-4 h-4" />
-                Sign in with Google
+                <span className="hidden sm:inline">Sign in</span>
               </button>
             )}
           </div>
         </div>
+
+        {/* Thin Champagne Gold Separator */}
+        <div className="gold-divider opacity-80" />
+
+        {/* Level 2: Search Section (compact, storefront only) */}
+        {view === 'storefront' && !activeRestaurant && (
+          <div className="bg-[#30040B] px-4 sm:px-6 py-2.5">
+            <div className="max-w-7xl mx-auto flex items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#89817E] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search for food, restaurants, cuisines..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white text-[#292525] placeholder:text-[#89817E] border border-[#D8B66B]/60 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#D8B66B]"
+                />
+              </div>
+              <button
+                onClick={() => setVegOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold border transition cursor-pointer shrink-0 ${
+                  vegOnly
+                    ? 'bg-[#D8B66B] border-[#F0D9A0] text-[#30040B]'
+                    : 'bg-[#4A0712] border-[#D8B66B]/40 text-[#F0D9A0] hover:border-[#D8B66B]'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>{vegOnly ? 'Veg Only' : 'Filter'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
+      {/* Slim Service Benefits Strip */}
+      {view === 'storefront' && !activeRestaurant && (
+        <div className="bg-[#4A0712]/95 border-t border-[#D8B66B]/20 text-white/95">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1.5 shrink-0"><Zap className="w-3.5 h-3.5 text-[#D8B66B]" /> Fast Delivery ({maxKm} km)</span>
+            <span className="text-[#D8B66B]/40">|</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0"><Award className="w-3.5 h-3.5 text-[#D8B66B]" /> Approved Kitchens</span>
+            <span className="text-[#D8B66B]/40">|</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0"><Tag className="w-3.5 h-3.5 text-[#D8B66B]" /> 5% Tasty Cashback</span>
+            <span className="text-[#D8B66B]/40">|</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0"><Sparkles className="w-3.5 h-3.5 text-[#D8B66B]" /> Fresh &amp; Hygienic</span>
+            <span className="text-[#D8B66B]/40">|</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0"><Lock className="w-3.5 h-3.5 text-[#D8B66B]" /> Safe Payment &amp; OTP</span>
+          </div>
+        </div>
+      )}
+
       {(authError || (isEmbedded && !user)) && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-center text-sm text-amber-900">
+        <div className="bg-[#F0D9A0]/40 border-b border-[#D8B66B] px-4 py-2.5 text-center text-sm text-[#30040B]">
           <span className="inline-flex items-center gap-2 flex-wrap justify-center">
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className="w-4 h-4 text-[#650D1C]" />
             {authError || 'Using an embedded preview? Open directly in a browser tab for Google Sign-In.'}
-            <a href={standaloneUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline text-orange-700">
+            <a href={standaloneUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline text-[#4A0712]">
               Open in Browser to Sign In
             </a>
           </span>
@@ -381,36 +543,70 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 ${
-          toast.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        <div className={`fixed bottom-20 md:bottom-6 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold flex items-center gap-2 tasty-fade-in ${
+          toast.type === 'error'
+            ? 'bg-[#30040B] border-rose-500 text-rose-200'
+            : 'bg-[#4A0712] border-[#D8B66B] text-[#F0D9A0]'
         }`}>
-          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4 text-rose-400" /> : <CheckCircle2 className="w-4 h-4 text-[#D8B66B]" />}
           {toast.message}
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-24">
         {/* Mobile Nav Pills */}
-        <div className="flex md:hidden gap-2 mb-4 overflow-x-auto pb-1">
-          <button onClick={() => setView('storefront')} className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold shrink-0 ${view === 'storefront' ? 'bg-orange-600 text-white' : 'bg-white border border-stone-200 text-stone-700'}`}>Restaurants</button>
-          {user && <button onClick={() => { setView('orders'); loadMyOrders(); }} className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold shrink-0 ${view === 'orders' ? 'bg-orange-600 text-white' : 'bg-white border border-stone-200 text-stone-700'}`}>My Orders</button>}
-          {isAdmin && <button onClick={() => setView('admin')} className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold shrink-0 ${view === 'admin' ? 'bg-orange-600 text-white' : 'bg-orange-50 border border-orange-200 text-orange-700'}`}>Admin Console</button>}
+        <div className="flex md:hidden gap-2 mb-4 overflow-x-auto no-scrollbar pb-1">
+          <button
+            onClick={() => { setView('storefront'); setActiveRestaurant(null); }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${
+              view === 'storefront' ? 'bg-[#4A0712] text-[#F0D9A0] border border-[#D8B66B]/50' : 'bg-white border border-[#E9E1D8] text-[#292525]'
+            }`}
+          >
+            Explore
+          </button>
+          {user && (
+            <button
+              onClick={() => { setView('orders'); loadMyOrders(); }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${
+                view === 'orders' ? 'bg-[#4A0712] text-[#F0D9A0] border border-[#D8B66B]/50' : 'bg-white border border-[#E9E1D8] text-[#292525]'
+              }`}
+            >
+              My Orders
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              onClick={() => setView('admin')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${
+                view === 'admin' ? 'bg-[#D8B66B] text-[#30040B]' : 'bg-[#4A0712]/10 border border-[#D8B66B]/60 text-[#4A0712]'
+              }`}
+            >
+              Admin Console
+            </button>
+          )}
         </div>
 
         {view === 'admin' && isAdmin ? (
           <Suspense
             fallback={
-              <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center text-sm font-semibold text-stone-500">
-                Loading Admin Console...
+              <div className="bg-white border border-[#E9E1D8] rounded-3xl p-10 text-center text-sm font-semibold text-[#89817E]">
+                Loading Tasty 3.0 Admin Console...
               </div>
             }
           >
             <AdminConsole onNotify={notify} onCatalogChanged={loadCatalog} />
           </Suspense>
         ) : view === 'orders' ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-2xl font-extrabold text-stone-900">My Orders</h2>
+          <div className="space-y-4 tasty-fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-luxury text-2xl sm:text-3xl font-bold text-[#4A0712]">My Orders</h2>
+                {walletBalance > 0 && (
+                  <p className="text-xs font-semibold text-[#650D1C] inline-flex items-center gap-1 mt-1">
+                    <Wallet className="w-3.5 h-3.5 text-[#D8B66B]" /> Tasty Cashback Wallet: ₹{walletBalance.toFixed(2)}
+                  </p>
+                )}
+              </div>
               {user && (
                 <button
                   onClick={async () => {
@@ -423,42 +619,100 @@ export default function App() {
                       notify(err.message, 'error');
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E9E1D8] bg-white text-xs font-bold text-[#4A0712] hover:bg-[#F0D9A0]/25 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Sign out all devices
                 </button>
               )}
             </div>
+
             {myOrders.length === 0 ? (
-              <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center text-stone-500">
-                You haven&apos;t ordered yet. Browse restaurants to place your first order!
+              <div className="bg-white border border-[#E9E1D8] rounded-3xl p-10 text-center text-[#89817E] space-y-3">
+                <p className="font-semibold text-[#292525]">No orders yet.</p>
+                <p className="text-sm">Explore approved Chakdaha kitchens to place your first order.</p>
+                <button
+                  onClick={() => setView('storefront')}
+                  className="px-5 py-2.5 rounded-xl bg-[#F36B21] text-white text-sm font-bold hover:bg-[#dc5b16] cursor-pointer"
+                >
+                  Explore Restaurants
+                </button>
               </div>
-            ) : myOrders.map((o) => (
-              <div key={o.id} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-xs space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-stone-900">{o.restaurantName} <span className="text-stone-400 font-medium text-sm">({o.orderNumber})</span></div>
-                    <div className="text-xs text-stone-500">{o.items?.map((i) => `${i.quantity}x ${i.name}`).join(', ')}</div>
+            ) : myOrders.map((o) => {
+              const stepIdx = ORDER_STEPS.indexOf(o.orderStatus);
+              const canCancel = ['placed', 'accepted'].includes(o.orderStatus);
+              return (
+                <div key={o.id} className="bg-white border border-[#E9E1D8] rounded-3xl p-5 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-[#292525] text-base">
+                        {o.restaurantName}{' '}
+                        <span className="text-[#89817E] font-medium text-xs">({o.orderNumber})</span>
+                      </div>
+                      <div className="text-xs text-[#89817E] mt-0.5">
+                        {o.items?.map((i) => `${i.quantity}x ${i.name}`).join(', ')}
+                      </div>
+                    </div>
+                    <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
+                      o.orderStatus === 'cancelled'
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : o.orderStatus === 'delivered'
+                        ? 'bg-[#F0D9A0]/40 text-[#4A0712] border-[#D8B66B]'
+                        : 'bg-[#4A0712] text-[#F0D9A0] border-[#4A0712]'
+                    }`}>
+                      {o.orderStatus.replace('_', ' ')}
+                    </span>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold uppercase">
-                    {o.orderStatus.replace('_', ' ')}
-                  </span>
+
+                  {/* Real Order Status Timeline */}
+                  {o.orderStatus !== 'cancelled' && stepIdx >= 0 && (
+                    <div className="flex items-center gap-1 pt-1">
+                      {ORDER_STEPS.map((st, idx) => (
+                        <div key={st} className="flex-1 flex flex-col gap-1">
+                          <div className={`h-1.5 rounded-full ${idx <= stepIdx ? 'bg-[#D8B66B]' : 'bg-[#E9E1D8]'}`} />
+                          <span className={`text-[9px] uppercase font-bold truncate ${idx <= stepIdx ? 'text-[#4A0712]' : 'text-[#89817E]'}`}>
+                            {st.replace('_', ' ')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#89817E] pt-3 border-t border-[#E9E1D8]">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {o.dropOtp && (
+                        <span>
+                          Drop OTP: <strong className="text-[#4A0712] bg-[#F0D9A0]/40 px-2 py-0.5 rounded-lg border border-[#D8B66B]/60">{o.dropOtp}</strong>
+                        </span>
+                      )}
+                      {o.riderName && <span>Rider: <strong className="text-[#292525]">{o.riderName}</strong></span>}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span>
+                        GST (5%) ₹{o.gstAmount} &bull; Total <strong className="text-[#292525] text-sm">₹{o.totalAmount}</strong>
+                      </span>
+                      {canCancel && (
+                        <button
+                          onClick={() => handleCancelOrder(o)}
+                          disabled={cancellingId === o.id}
+                          className="px-3 py-1.5 rounded-xl border border-rose-300 text-rose-700 bg-rose-50 text-xs font-bold hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+                        >
+                          {cancellingId === o.id ? 'Cancelling...' : 'Cancel Order'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between text-xs text-stone-600 pt-2 border-t border-stone-100">
-                  <span>Delivery OTP: <strong className="text-stone-900">{o.dropOtp}</strong></span>
-                  <span>GST (5%) ₹{o.gstAmount} &bull; Total <strong className="text-stone-900 text-sm">₹{o.totalAmount}</strong></span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : activeRestaurant ? (
           <div className="space-y-6 tasty-fade-in">
-            <button onClick={() => setActiveRestaurant(null)} className="text-sm font-semibold text-orange-700 hover:underline cursor-pointer">
+            <button onClick={() => setActiveRestaurant(null)} className="text-sm font-bold text-[#4A0712] hover:text-[#F36B21] cursor-pointer">
               &larr; Back to all restaurants
             </button>
-            <div className="bg-white border border-stone-200 rounded-3xl overflow-hidden shadow-xs">
-              <div className="h-48 sm:h-56 bg-stone-200 relative">
+            <div className="bg-white border border-[#E9E1D8] rounded-3xl overflow-hidden shadow-sm">
+              <div className="h-52 sm:h-64 bg-[#30040B] relative">
                 {activeRestaurant.imageUrl && (
                   <img
                     src={activeRestaurant.imageUrl}
@@ -468,57 +722,69 @@ export default function App() {
                     className="w-full h-full object-cover"
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex items-end p-6">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#30040B]/95 via-[#4A0712]/40 to-transparent flex items-end p-6">
                   <div className="text-white">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold">{activeRestaurant.name}</h1>
-                    <p className="text-sm text-stone-200">{activeRestaurant.cuisine} &bull; {activeRestaurant.city}</p>
-                    <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-emerald-600 text-white inline-flex items-center gap-1"><Star className="w-3 h-3 fill-current" /> {activeRestaurant.rating || 4.5}</span>
-                      <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {activeRestaurant.deliveryTimeMins || 30} mins</span>
-                      <span>FSSAI: {activeRestaurant.fssaiNumber || 'Verified Partner'}</span>
+                    <h1 className="font-luxury text-2xl sm:text-4xl font-bold text-[#F0D9A0]">{activeRestaurant.name}</h1>
+                    <p className="text-sm text-white/90 mt-0.5">{activeRestaurant.cuisine} &bull; {activeRestaurant.city}</p>
+                    <div className="flex flex-wrap items-center gap-3 mt-3 text-xs font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#D8B66B] text-[#30040B] inline-flex items-center gap-1 font-bold">
+                        <Star className="w-3 h-3 fill-current" /> {activeRestaurant.rating || 4.5}
+                      </span>
+                      <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-[#D8B66B]" /> {activeRestaurant.deliveryTimeMins || 30} mins</span>
+                      <span className="text-[#F0D9A0]/90">FSSAI: {activeRestaurant.fssaiNumber || 'Verified Partner'}</span>
                     </div>
                   </div>
                 </div>
               </div>
+              <div className="gold-divider" />
             </div>
 
             {loadingMenu ? (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true" aria-label="Loading menu">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <div key={n} className="bg-white border border-stone-200 rounded-2xl p-4 flex justify-between gap-3">
+                  <div key={n} className="bg-white border border-[#E9E1D8] rounded-2xl p-4 flex justify-between gap-3">
                     <div className="flex-1 space-y-2">
                       <div className="h-3 w-16 rounded tasty-skeleton" />
                       <div className="h-4 w-3/4 rounded tasty-skeleton" />
                       <div className="h-3 w-full rounded tasty-skeleton" />
                       <div className="h-4 w-12 rounded tasty-skeleton mt-3" />
                     </div>
-                    <div className="w-24 h-20 rounded-xl tasty-skeleton shrink-0" />
+                    <div className="w-24 h-24 rounded-xl tasty-skeleton shrink-0" />
                   </div>
                 ))}
               </div>
             ) : menuItems.length === 0 ? (
-              <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center space-y-2">
-                <p className="text-stone-700 font-semibold">No dishes listed yet for {activeRestaurant.name}.</p>
-                <p className="text-sm text-stone-500">Check back shortly or browse another kitchen.</p>
+              <div className="bg-white border border-[#E9E1D8] rounded-3xl p-10 text-center space-y-2">
+                <p className="text-[#292525] font-semibold">No dishes listed yet for {activeRestaurant.name}.</p>
+                <p className="text-sm text-[#89817E]">Check back shortly or explore another kitchen.</p>
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {menuItems.map((item) => {
                   const inCart = cart.find((c) => c.item.id === item.id);
                   return (
-                    <div key={item.id} className="bg-white border border-stone-200 rounded-2xl p-4 flex justify-between gap-3 shadow-xs">
+                    <div key={item.id} className="bg-white border border-[#E9E1D8] rounded-2xl p-4 flex justify-between gap-3 shadow-xs hover:border-[#D8B66B] transition">
                       <div className="min-w-0 flex flex-col justify-between">
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className={`w-3 h-3 rounded-sm border flex items-center justify-center ${item.isVeg ? 'border-emerald-600' : 'border-rose-600'}`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                            <span
+                              title={item.isVeg ? 'Veg' : 'Non-Veg'}
+                              className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${
+                                item.isVeg ? 'border-[#4A0712]' : 'border-[#B91C1C]'
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-[#D8B66B]' : 'bg-[#B91C1C]'}`} />
                             </span>
-                            {item.isBestseller && <span className="text-[10px] font-bold uppercase text-orange-600">Bestseller</span>}
+                            {item.isBestseller && (
+                              <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#F0D9A0]/45 text-[#4A0712]">
+                                Bestseller
+                              </span>
+                            )}
                           </div>
-                          <h3 className="font-bold text-stone-900 mt-1">{item.name}</h3>
-                          <p className="text-xs text-stone-500 mt-0.5 line-clamp-2">{item.description}</p>
+                          <h3 className="font-bold text-[#292525] mt-1.5">{item.name}</h3>
+                          <p className="text-xs text-[#89817E] mt-0.5 line-clamp-2">{item.description}</p>
                         </div>
-                        <div className="font-extrabold text-stone-900 mt-3">₹{item.price}</div>
+                        <div className="font-extrabold text-[#4A0712] text-base mt-3">₹{item.price}</div>
                       </div>
                       <div className="flex flex-col items-center justify-between shrink-0 w-24">
                         {item.imageUrl ? (
@@ -526,24 +792,29 @@ export default function App() {
                             src={item.imageUrl}
                             alt={item.name}
                             width={96}
-                            height={80}
+                            height={88}
                             loading="lazy"
                             decoding="async"
-                            className="w-24 h-20 rounded-xl object-cover border border-stone-100"
+                            className="w-24 h-22 rounded-xl object-cover border border-[#E9E1D8]"
                           />
                         ) : (
-                          <div className="w-24 h-20 rounded-xl bg-orange-50" />
+                          <div className="w-24 h-22 rounded-xl bg-[#4A0712]/5 border border-[#E9E1D8] flex items-center justify-center text-[#D8B66B]">
+                            <ChefHat className="w-6 h-6" />
+                          </div>
                         )}
                         {!item.isAvailable ? (
-                          <span className="mt-2 text-[11px] font-semibold text-stone-400">Unavailable</span>
+                          <span className="mt-2 text-[11px] font-semibold text-[#89817E]">Unavailable</span>
                         ) : inCart ? (
-                          <div className="mt-2 flex items-center gap-2 bg-orange-600 text-white rounded-xl px-2 py-1 text-xs font-bold">
+                          <div className="mt-2 w-full flex items-center justify-between bg-[#F36B21] text-white rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-xs">
                             <button onClick={() => updateQty(item.id, -1)} className="cursor-pointer"><Minus className="w-3.5 h-3.5" /></button>
                             <span>{inCart.quantity}</span>
                             <button onClick={() => updateQty(item.id, 1)} className="cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
                           </div>
                         ) : (
-                          <button onClick={() => addToCart(activeRestaurant, item)} className="mt-2 w-full py-1.5 rounded-xl bg-white border border-orange-600 text-orange-700 font-bold text-xs hover:bg-orange-50 cursor-pointer">
+                          <button
+                            onClick={() => addToCart(activeRestaurant, item)}
+                            className="mt-2 w-full py-1.5 rounded-xl bg-[#F36B21] text-white font-bold text-xs hover:bg-[#dc5b16] cursor-pointer shadow-xs transition"
+                          >
                             ADD
                           </button>
                         )}
@@ -556,62 +827,130 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-8 tasty-fade-in">
-            {/* Hero */}
-            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 text-white p-7 sm:p-10 shadow-sm">
-              <div className="max-w-2xl space-y-4">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wide">
-                  <MapPin className="w-3.5 h-3.5" /> Delivering fresh across {config?.launchCity || 'Chakdaha'}
-                </div>
-                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-                  Craving something delicious? Order hot from local favorites.
-                </h1>
-                <p className="text-orange-50 text-sm sm:text-base max-w-xl">
-                  Explore approved multi-restaurant kitchens, transparent 5% GST pricing, instant promo offers, and real-time order status.
-                </p>
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <div className="relative flex-1 min-w-[220px]">
-                    <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search biryani, dosa, pizza, or city..."
-                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-stone-900 placeholder:text-stone-400 text-sm font-medium focus:outline-none shadow-sm"
-                    />
+            {/* Section A: Luxury Promotional Banner */}
+            <section className="relative overflow-hidden rounded-3xl bg-[#30040B] border border-[#D8B66B]/40 text-white shadow-lg">
+              <div className="grid md:grid-cols-5 items-stretch">
+                <div className="md:col-span-3 p-7 sm:p-10 flex flex-col justify-center space-y-4">
+                  <div className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-[#4A0712] border border-[#D8B66B]/60 text-[11px] font-bold uppercase tracking-wider text-[#F0D9A0]">
+                    <Sparkles className="w-3.5 h-3.5 text-[#D8B66B]" />
+                    {config?.launchCity || 'Chakdaha'} &bull; {maxKm} km Luxury Delivery
                   </div>
-                  <button
-                    onClick={() => setVegOnly((v) => !v)}
-                    className={`px-4 py-3 rounded-2xl text-sm font-bold border transition cursor-pointer ${vegOnly ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-white/15 border-white/30 text-white hover:bg-white/25'}`}
-                  >
-                    Pure Veg
-                  </button>
+                  <h1 className="font-luxury text-3xl sm:text-5xl font-bold leading-tight text-[#F0D9A0]">
+                    Fine flavours, delivered hot to your doorstep.
+                  </h1>
+                  <p className="text-sm sm:text-base text-white/80 max-w-xl">
+                    0% commission kitchens, transparent 5% GST pricing, ₹{freeMinOrder}+ orders get {freeKm} km FREE delivery, plus {config?.cashbackPct || 5}% Tasty Cashback.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      onClick={() => document.getElementById('restaurants-grid')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="px-6 py-3 rounded-2xl bg-[#F36B21] text-white font-bold text-sm hover:bg-[#dc5b16] cursor-pointer shadow-md transition"
+                    >
+                      Order Now
+                    </button>
+                    <span className="text-xs text-[#D8B66B] font-semibold">
+                      Min ₹{config?.minOrder0To5Km ?? 99} (0–5 km) &bull; ₹{config?.minOrder5To10Km ?? 249} (5–10 km) &bull; ₹{config?.minOrder10To18Km ?? 499} (10–18 km)
+                    </span>
+                  </div>
                 </div>
+                <div className="md:col-span-2 min-h-[200px] relative hidden md:block">
+                  <img
+                    src="https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80"
+                    alt="Signature royal biryani"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#30040B] via-[#30040B]/35 to-transparent" />
+                </div>
+              </div>
+              <div className="gold-divider" />
+            </section>
+
+            {/* Section B: Food Categories Carousel */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-luxury text-xl font-bold text-[#4A0712]">Explore by Craving</h2>
+                {selectedCategory && (
+                  <button
+                    onClick={() => setSelectedCategory('')}
+                    className="text-xs font-bold text-[#F36B21] hover:underline cursor-pointer"
+                  >
+                    Clear category
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                {LUXURY_CATEGORIES.map((cat) => {
+                  const active = selectedCategory === cat.query;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(active ? '' : cat.query)}
+                      className={`shrink-0 w-24 p-2 rounded-2xl border transition cursor-pointer flex flex-col items-center gap-2 ${
+                        active
+                          ? 'bg-[#4A0712] border-[#D8B66B] text-[#F0D9A0] shadow-md -translate-y-0.5'
+                          : 'bg-white border-[#E9E1D8] text-[#292525] hover:border-[#D8B66B]'
+                      }`}
+                    >
+                      <img
+                        src={cat.img}
+                        alt={cat.label}
+                        loading="lazy"
+                        className="w-16 h-16 rounded-xl object-cover border border-[#E9E1D8]"
+                      />
+                      <span className="text-xs font-bold">{cat.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
             {/* Coupons Strip */}
             {coupons.length > 0 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
                 {coupons.map((c) => (
-                  <div key={c.id} className="shrink-0 bg-white border border-dashed border-orange-300 rounded-2xl px-4 py-3 flex items-center gap-3">
-                    <span className="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-800 text-xs font-extrabold">{c.code}</span>
-                    <span className="text-xs font-medium text-stone-600">{c.title}</span>
+                  <div key={c.id} className="shrink-0 bg-white border border-dashed border-[#D8B66B] rounded-2xl px-4 py-3 flex items-center gap-3 shadow-xs">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#4A0712] text-[#F0D9A0] text-xs font-extrabold tracking-wide">{c.code}</span>
+                    <span className="text-xs font-semibold text-[#292525]">{c.title}</span>
                   </div>
                 ))}
               </div>
             )}
 
-            {/* Restaurant Grid */}
-            <section>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-extrabold text-stone-900">Popular Restaurants Near You</h2>
-                <span className="text-sm font-medium text-stone-500">
-                  {loadingCatalog ? 'Loading...' : `${filteredRestaurants.length} open`}
-                </span>
+            {/* Section D: Popular Restaurants */}
+            <section id="restaurants-grid">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="font-luxury text-2xl font-bold text-[#4A0712]">Popular Restaurants</h2>
+                  <p className="text-xs text-[#89817E]">
+                    {loadingCatalog ? 'Loading approved kitchens...' : `${filteredRestaurants.length} curated kitchens in ${config?.launchCity || 'Chakdaha'}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'recommended', label: 'Recommended' },
+                    { id: 'fastest', label: 'Fastest' },
+                    { id: 'rating', label: 'Top Rated' },
+                    { id: 'lowest_fee', label: 'Lowest Fee' },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => setSortBy(s.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border shrink-0 cursor-pointer transition ${
+                        sortBy === s.id
+                          ? 'bg-[#4A0712] text-[#F0D9A0] border-[#D8B66B]'
+                          : 'bg-white text-[#292525] border-[#E9E1D8] hover:border-[#D8B66B]'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
               {loadingCatalog ? (
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true" aria-label="Loading restaurants">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true">
                   {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <div key={n} className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
+                    <div key={n} className="bg-white border border-[#E9E1D8] rounded-3xl overflow-hidden">
                       <div className="aspect-[16/10] w-full tasty-skeleton" />
                       <div className="p-4 space-y-2.5">
                         <div className="h-5 w-2/3 rounded tasty-skeleton" />
@@ -622,22 +961,23 @@ export default function App() {
                   ))}
                 </div>
               ) : filteredRestaurants.length === 0 ? (
-                <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center space-y-3">
-                  {restaurants.length > 0 && (debouncedSearch.trim() || vegOnly) ? (
+                <div className="bg-white border border-[#E9E1D8] rounded-3xl p-10 text-center space-y-3 shadow-xs">
+                  {restaurants.length > 0 && (debouncedSearch.trim() || selectedCategory || vegOnly) ? (
                     <>
-                      <p className="text-stone-700 font-semibold">No restaurants match your current filters.</p>
+                      <p className="text-[#292525] font-bold">No restaurants match your current filters.</p>
                       <button
-                        onClick={() => { setSearch(''); setDebouncedSearch(''); setVegOnly(false); }}
-                        className="px-4 py-2 rounded-xl bg-orange-600 text-white text-sm font-bold hover:bg-orange-700 cursor-pointer"
+                        onClick={() => { setSearch(''); setDebouncedSearch(''); setSelectedCategory(''); setVegOnly(false); }}
+                        className="px-5 py-2.5 rounded-xl bg-[#F36B21] text-white text-sm font-bold hover:bg-[#dc5b16] cursor-pointer"
                       >
                         Clear Filters
                       </button>
                     </>
                   ) : (
                     <>
-                      <p className="text-stone-700 font-semibold">No partner restaurants published yet.</p>
-                      <p className="text-sm text-stone-500">
-                        Sign in as Admin and open <strong>Admin Console &rarr; Load Sample Catalog</strong> to add demo restaurants and dishes.
+                      <ChefHat className="w-10 h-10 text-[#D8B66B] mx-auto" />
+                      <p className="text-[#4A0712] font-bold text-lg">No partner restaurants published yet.</p>
+                      <p className="text-sm text-[#89817E]">
+                        Sign in as Admin and open <strong className="text-[#4A0712]">Admin &rarr; Load Sample Catalog</strong> to publish luxury demo kitchens and dishes.
                       </p>
                     </>
                   )}
@@ -648,9 +988,9 @@ export default function App() {
                     <button
                       key={r.id}
                       onClick={() => openRestaurant(r)}
-                      className="text-left bg-white border border-stone-200 rounded-2xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer group"
+                      className="text-left bg-white border border-[#E9E1D8] rounded-3xl overflow-hidden hover:shadow-lg hover:border-[#D8B66B] hover:-translate-y-0.5 transition duration-200 cursor-pointer group"
                     >
-                      <div className="aspect-[16/10] w-full bg-stone-100 relative overflow-hidden">
+                      <div className="aspect-[16/10] w-full bg-[#30040B]/10 relative overflow-hidden">
                         {r.imageUrl ? (
                           <img
                             src={r.imageUrl}
@@ -660,28 +1000,42 @@ export default function App() {
                             className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-orange-50 text-orange-400 font-extrabold text-4xl">{r.name[0]}</div>
+                          <div className="w-full h-full flex items-center justify-center bg-[#4A0712] text-[#D8B66B] font-luxury font-bold text-4xl">
+                            {r.name[0]}
+                          </div>
                         )}
                         <div className="absolute top-3 left-3 flex gap-1.5">
-                          {r.isSponsored && <span className="px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[11px] font-bold">Sponsored</span>}
-                          {r.isVegOnly && <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Pure Veg</span>}
-                          {r.isFeatured && !r.isSponsored && <span className="px-2 py-0.5 rounded-lg bg-stone-900/80 text-white text-[11px] font-bold">Featured</span>}
+                          {r.isSponsored && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#D8B66B] text-[#30040B] text-[10px] font-extrabold uppercase tracking-wide shadow-xs">
+                              Sponsored
+                            </span>
+                          )}
+                          {r.isVegOnly && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#4A0712] text-[#F0D9A0] border border-[#D8B66B]/60 text-[10px] font-bold">
+                              Pure Veg
+                            </span>
+                          )}
+                          {r.isFeatured && !r.isSponsored && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#30040B]/90 text-[#F0D9A0] text-[10px] font-bold">
+                              Featured
+                            </span>
+                          )}
                         </div>
-                        <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/95 text-stone-900 text-xs font-bold shadow-xs">
+                        <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-xl bg-[#30040B]/90 border border-[#D8B66B]/40 text-[#F0D9A0] text-xs font-bold shadow-xs">
                           {r.deliveryTimeMins || 30} mins
                         </div>
                       </div>
                       <div className="p-4">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-bold text-stone-900 text-lg truncate">{r.name}</h3>
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-0.5 shrink-0">
-                            <Star className="w-3 h-3 fill-current" /> {r.rating || 4.5}
+                          <h3 className="font-bold text-[#292525] text-lg truncate">{r.name}</h3>
+                          <span className="px-2 py-0.5 rounded-lg bg-[#4A0712] text-[#F0D9A0] text-xs font-bold inline-flex items-center gap-0.5 shrink-0">
+                            <Star className="w-3 h-3 fill-[#D8B66B] text-[#D8B66B]" /> {r.rating || 4.5}
                           </span>
                         </div>
-                        <p className="text-sm text-stone-500 truncate mt-0.5">{r.cuisine}</p>
-                        <div className="flex items-center justify-between text-xs text-stone-500 mt-3 pt-2 border-t border-stone-100">
+                        <p className="text-sm text-[#89817E] truncate mt-0.5">{r.cuisine}</p>
+                        <div className="flex items-center justify-between text-xs text-[#89817E] mt-3 pt-2.5 border-t border-[#E9E1D8]">
                           <span>{r.city}</span>
-                          <span>₹{r.deliveryFee} delivery &bull; Min ₹{r.minOrder || 99}</span>
+                          <span className="font-semibold text-[#4A0712]">₹{r.deliveryFee} delivery &bull; Min ₹{r.minOrder || 99}</span>
                         </div>
                       </div>
                     </button>
@@ -693,59 +1047,111 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer with Play Store Legal Links */}
-      <footer className="bg-white border-t border-stone-200 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs text-stone-500">
+      {/* Persistent Floating Cart Bar */}
+      {cartCount > 0 && !cartOpen && view === 'storefront' && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md">
+          <button
+            onClick={() => setCartOpen(true)}
+            className="w-full px-5 py-3.5 rounded-2xl bg-[#4A0712] border border-[#D8B66B] text-white shadow-2xl flex items-center justify-between cursor-pointer hover:bg-[#30040B] transition"
+          >
+            <div className="text-left leading-tight">
+              <div className="text-[11px] uppercase tracking-wider text-[#D8B66B] font-bold">
+                {cartCount} {cartCount === 1 ? 'Item' : 'Items'} Added
+              </div>
+              <div className="font-extrabold text-base">₹{cartTotalPreview}</div>
+            </div>
+            <span className="px-4 py-2 rounded-xl bg-[#F36B21] text-white text-xs font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5">
+              View Cart <ShoppingCart className="w-3.5 h-3.5" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Luxury Deep Wine Footer */}
+      <footer className="bg-[#30040B] border-t border-[#D8B66B]/30 text-white/80 mt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
-            <strong className="text-stone-700">{config?.companyLegalName || 'Tasty Foods'}</strong> &bull; FSSAI: {config?.fssaiCentralLicense || 'Pending'} &bull; GSTIN: {config?.gstin || 'Pending'}
+            <strong className="font-luxury text-[#F0D9A0] text-sm tracking-wide">
+              {config?.companyLegalName || 'Tasty Foods'}
+            </strong>
+            <span className="ml-2 text-white/60">
+              &bull; FSSAI: {config?.fssaiCentralLicense || 'Pending'} &bull; GSTIN: {config?.gstin || 'Pending'}
+            </span>
           </div>
-          <div className="flex flex-wrap gap-4 font-semibold">
-            <a href="/privacy-policy" className="hover:text-orange-600 inline-flex items-center gap-1">Privacy Policy <ExternalLink className="w-3 h-3" /></a>
-            <a href="/terms" className="hover:text-orange-600">Terms</a>
-            <a href="/refund-policy" className="hover:text-orange-600">Refunds</a>
-            <a href="/delete-account" className="hover:text-orange-600">Delete Account</a>
+          <div className="flex flex-wrap gap-4 font-semibold text-[#D8B66B]">
+            <a href="/privacy-policy" className="hover:text-[#F0D9A0] inline-flex items-center gap-1">Privacy Policy <ExternalLink className="w-3 h-3" /></a>
+            <a href="/terms" className="hover:text-[#F0D9A0]">Terms</a>
+            <a href="/refund-policy" className="hover:text-[#F0D9A0]">Refunds</a>
+            <a href="/delete-account" className="hover:text-[#F0D9A0]">Delete Account</a>
           </div>
         </div>
       </footer>
 
       {/* Cart Drawer */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
-          <div className="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
-            <div className="p-5 border-b border-stone-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#30040B]/60 backdrop-blur-[2px]">
+          <div className="bg-[#F7F3EA] w-full max-w-md h-full flex flex-col shadow-2xl border-l border-[#D8B66B]/40">
+            <div className="p-5 bg-[#4A0712] text-white border-b border-[#D8B66B]/40 flex items-center justify-between">
               <div>
-                <h3 className="font-extrabold text-lg text-stone-900">Your Cart</h3>
-                {cart[0] && <p className="text-xs text-stone-500">From {cart[0].restaurantName}</p>}
+                <h3 className="font-luxury font-bold text-xl text-[#F0D9A0]">Your Order</h3>
+                {cart[0] && <p className="text-xs text-[#D8B66B]">From {cart[0].restaurantName}</p>}
               </div>
-              <button onClick={() => setCartOpen(false)} className="p-2 hover:bg-stone-100 rounded-xl cursor-pointer"><X className="w-5 h-5" /></button>
+              <button onClick={() => setCartOpen(false)} className="p-2 hover:bg-[#30040B] rounded-xl cursor-pointer text-[#F0D9A0]">
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {cart.length === 0 ? (
-                <div className="text-center py-12 text-stone-500 text-sm">Your cart is empty. Add dishes from a restaurant!</div>
+                <div className="text-center py-12 text-[#89817E] text-sm space-y-2">
+                  <ShoppingCart className="w-8 h-8 text-[#D8B66B] mx-auto" />
+                  <p>Your cart is empty. Add dishes from a curated kitchen!</p>
+                </div>
               ) : (
                 <>
-                  {cart.map((c) => (
-                    <div key={c.item.id} className="flex items-center justify-between gap-3 border-b border-stone-100 pb-3">
-                      <div>
-                        <div className="font-semibold text-sm text-stone-900">{c.item.name}</div>
-                        <div className="text-xs text-stone-500">₹{c.item.price} each</div>
+                  <div className="bg-white rounded-2xl border border-[#E9E1D8] divide-y divide-[#E9E1D8]">
+                    {cart.map((c) => (
+                      <div key={c.item.id} className="flex items-center justify-between gap-3 p-3.5">
+                        <div>
+                          <div className="font-bold text-sm text-[#292525]">{c.item.name}</div>
+                          <div className="text-xs text-[#89817E]">₹{c.item.price} each</div>
+                        </div>
+                        <div className="flex items-center gap-2 bg-[#4A0712] text-[#F0D9A0] rounded-xl px-2.5 py-1 text-xs font-bold">
+                          <button onClick={() => updateQty(c.item.id, -1)} className="cursor-pointer"><Minus className="w-3.5 h-3.5" /></button>
+                          <span>{c.quantity}</span>
+                          <button onClick={() => updateQty(c.item.id, 1)} className="cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 bg-orange-50 text-orange-700 rounded-lg px-2 py-1 text-xs font-bold">
-                        <button onClick={() => updateQty(c.item.id, -1)} className="cursor-pointer"><Minus className="w-3.5 h-3.5" /></button>
-                        <span>{c.quantity}</span>
-                        <button onClick={() => updateQty(c.item.id, 1)} className="cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="space-y-2.5 pt-2">
-                    <input placeholder="Coupon code (e.g. TASTY50)" className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm uppercase" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
-                    <input placeholder="Delivery Address" className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} />
+                    ))}
+                  </div>
+                  <div className="space-y-2.5">
+                    <input
+                      placeholder="Coupon code (e.g. TASTY50)"
+                      className="w-full px-3.5 py-2.5 bg-white border border-[#E9E1D8] focus:border-[#D8B66B] rounded-xl text-sm uppercase focus:outline-none"
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value)}
+                    />
+                    <input
+                      placeholder="Delivery Address"
+                      className="w-full px-3.5 py-2.5 bg-white border border-[#E9E1D8] focus:border-[#D8B66B] rounded-xl text-sm focus:outline-none"
+                      value={addressLine}
+                      onChange={(e) => setAddressLine(e.target.value)}
+                    />
                     <div className="grid grid-cols-2 gap-2">
-                      <input placeholder="City" className="px-3 py-2 border border-stone-200 rounded-xl text-sm" value={addressCity} onChange={(e) => setAddressCity(e.target.value)} />
-                      <input placeholder="Pincode" className="px-3 py-2 border border-stone-200 rounded-xl text-sm" value={addressPincode} onChange={(e) => setAddressPincode(e.target.value)} />
+                      <input
+                        placeholder="City"
+                        className="px-3.5 py-2.5 bg-white border border-[#E9E1D8] focus:border-[#D8B66B] rounded-xl text-sm focus:outline-none"
+                        value={addressCity}
+                        onChange={(e) => setAddressCity(e.target.value)}
+                      />
+                      <input
+                        placeholder="Pincode"
+                        className="px-3.5 py-2.5 bg-white border border-[#E9E1D8] focus:border-[#D8B66B] rounded-xl text-sm focus:outline-none"
+                        value={addressPincode}
+                        onChange={(e) => setAddressPincode(e.target.value)}
+                      />
                     </div>
-                    <div className="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-1.5">
-                      <div className="flex justify-between text-xs font-bold text-orange-900">
+                    <div className="bg-white border border-[#D8B66B] rounded-2xl p-3.5 space-y-1.5">
+                      <div className="flex justify-between text-xs font-bold text-[#4A0712]">
                         <span>Distance: {distanceKm} km (max {maxKm} km)</span>
                         <span>{cartDeliveryFee === 0 ? 'FREE' : `₹${cartDeliveryFee}`}</span>
                       </div>
@@ -756,33 +1162,38 @@ export default function App() {
                         step="0.5"
                         value={distanceKm}
                         onChange={(e) => setDistanceKm(Number(e.target.value))}
-                        className="w-full accent-orange-600"
+                        className="w-full accent-[#4A0712]"
                       />
-                      <div className="text-[11px] font-medium text-orange-800">
+                      <div className="text-[11px] font-medium text-[#89817E]">
                         {cartSubtotal >= freeMinOrder
                           ? `₹${freeMinOrder}+ unlocked: First ${freeKm} km FREE, then ₹${rateAfter}/km`
                           : `Add ₹${(freeMinOrder - cartSubtotal).toFixed(0)} more for first ${freeKm} km FREE delivery`}
                       </div>
                       {!meetsMinOrder && (
-                        <div className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                        <div className="text-[11px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
                           Minimum order for {distanceKm} km is ₹{minOrderRequired}. Add ₹{(minOrderRequired - cartSubtotal).toFixed(0)} more.
                         </div>
                       )}
                     </div>
                     {user && walletBalance > 0 && (
-                      <label className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-900 cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 bg-[#F0D9A0]/35 border border-[#D8B66B] rounded-xl px-3 py-2.5 text-xs font-bold text-[#4A0712] cursor-pointer">
                         <span className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={useCashback}
                             onChange={(e) => setUseCashback(e.target.checked)}
+                            className="accent-[#4A0712]"
                           />
-                          Use Tasty Cashback Coins (Balance ₹{walletBalance.toFixed(2)})
+                          Use Tasty Cashback (₹{walletBalance.toFixed(2)})
                         </span>
                         <span className="font-extrabold">-₹{Math.min(walletBalance, cartSubtotal).toFixed(2)}</span>
                       </label>
                     )}
-                    <select className="w-full px-3 py-2 border border-stone-200 rounded-xl text-sm bg-white" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                    <select
+                      className="w-full px-3.5 py-2.5 border border-[#E9E1D8] rounded-xl text-sm bg-white focus:border-[#D8B66B] focus:outline-none"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                    >
                       <option value="COD">Cash on Delivery (COD)</option>
                       <option value="UPI_RAZORPAY">
                         {config?.razorpayConfigured
@@ -791,20 +1202,20 @@ export default function App() {
                       </option>
                     </select>
                   </div>
-                  <div className="bg-stone-50 rounded-2xl p-4 text-xs space-y-1.5 text-stone-600">
-                    <div className="flex justify-between"><span>Item Subtotal</span><span>₹{cartSubtotal}</span></div>
+                  <div className="bg-white border border-[#E9E1D8] rounded-2xl p-4 text-xs space-y-1.5 text-[#89817E]">
+                    <div className="flex justify-between"><span>Item Subtotal</span><span className="text-[#292525] font-semibold">₹{cartSubtotal}</span></div>
                     {cashbackApplied > 0 && (
-                      <div className="flex justify-between text-emerald-700 font-semibold"><span>Tasty Cashback Used</span><span>-₹{cashbackApplied.toFixed(2)}</span></div>
+                      <div className="flex justify-between text-[#650D1C] font-bold"><span>Tasty Cashback Used</span><span>-₹{cashbackApplied.toFixed(2)}</span></div>
                     )}
-                    <div className="flex justify-between gap-2"><span>Delivery ({deliveryRuleLabel})</span><span>₹{cartDeliveryFee}</span></div>
-                    <div className="flex justify-between"><span>Platform Fee</span><span>₹{cartPlatformFee}</span></div>
-                    <div className="flex justify-between"><span>GST (5% u/s 9(5))</span><span>₹{cartGstPreview}</span></div>
-                    <div className="flex justify-between font-extrabold text-sm text-stone-900 pt-2 border-t border-stone-200">
-                      <span>Est. Total (before coupon)</span><span>₹{cartTotalPreview}</span>
+                    <div className="flex justify-between gap-2"><span>Delivery ({deliveryRuleLabel})</span><span className="text-[#292525] font-semibold">₹{cartDeliveryFee}</span></div>
+                    <div className="flex justify-between"><span>Platform Fee</span><span className="text-[#292525] font-semibold">₹{cartPlatformFee}</span></div>
+                    <div className="flex justify-between"><span>GST (5% u/s 9(5))</span><span className="text-[#292525] font-semibold">₹{cartGstPreview}</span></div>
+                    <div className="flex justify-between font-extrabold text-sm text-[#4A0712] pt-2 border-t border-[#E9E1D8]">
+                      <span>Est. Total</span><span>₹{cartTotalPreview}</span>
                     </div>
                     {estCashbackEarn > 0 && (
-                      <div className="text-[11px] font-semibold text-emerald-700 pt-1">
-                        Earn ₹{estCashbackEarn.toFixed(2)} Tasty Cashback on delivery! (non-withdrawable)
+                      <div className="text-[11px] font-bold text-[#650D1C] bg-[#F0D9A0]/30 border border-[#D8B66B]/50 rounded-lg px-2.5 py-1.5 mt-2">
+                        Earn ₹{estCashbackEarn.toFixed(2)} Tasty Cashback on delivery!
                       </div>
                     )}
                   </div>
@@ -812,11 +1223,11 @@ export default function App() {
               )}
             </div>
             {cart.length > 0 && (
-              <div className="p-5 border-t border-stone-200">
+              <div className="p-5 bg-white border-t border-[#E9E1D8]">
                 <button
                   onClick={handleCheckout}
                   disabled={placingOrder || !meetsMinOrder}
-                  className="w-full py-3 rounded-2xl bg-orange-600 text-white font-bold text-sm hover:bg-orange-700 cursor-pointer disabled:opacity-60"
+                  className="w-full py-3.5 rounded-2xl bg-[#F36B21] text-white font-extrabold text-sm hover:bg-[#dc5b16] cursor-pointer disabled:opacity-60 shadow-md transition"
                 >
                   {placingOrder
                     ? 'Placing Order...'

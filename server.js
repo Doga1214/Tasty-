@@ -181,15 +181,31 @@ app.use((req, res, next) => {
   return next();
 });
 
+app.disable('x-powered-by');
 app.use(securityHeadersMiddleware());
 app.use(createCompressionMiddleware({ minBytes: 1024 }));
-app.use(cors());
+const ALLOWED_WEB_ORIGINS = [
+  'https://tasty-app-987225304322.asia-southeast1.run.app',
+  'https://tasty-app-mzpiuc65oa-as.a.run.app',
+];
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || ALLOWED_WEB_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+    maxAge: 600,
+  })
+);
 app.use(
   createOriginGuard({
-    allowedOrigins: [
-      'https://tasty-app-987225304322.asia-southeast1.run.app',
-      'https://tasty-app-mzpiuc65oa-as.a.run.app',
-    ],
+    allowedOrigins: ALLOWED_WEB_ORIGINS,
   })
 );
 app.use(
@@ -1051,12 +1067,18 @@ app.post('/api/orders/quote', async (req, res) => {
     const settings = await getSettings();
     const taxableFood = Math.max(0, subtotal - discountAmount);
     const feeCalc = calculateDeliveryFee(distanceKm, taxableFood, settings);
-    const platformFee = toSafeNumber(settings.platformFee, 8, 0, 500);
-    const gstAmount = Math.round(((taxableFood * Number(settings.gstFoodPct || 5)) / 100) * 100) / 100;
-    const totalAmount = Math.round((taxableFood + (feeCalc.fee || 0) + platformFee + gstAmount) * 100) / 100;
+    const platformFee = feeCalc.allowed ? toSafeNumber(settings.platformFee, 8, 0, 500) : 0;
+    const gstAmount = feeCalc.allowed
+      ? Math.round(((taxableFood * Number(settings.gstFoodPct || 5)) / 100) * 100) / 100
+      : 0;
+    const totalAmount = feeCalc.allowed
+      ? Math.round((taxableFood + (feeCalc.fee || 0) + platformFee + gstAmount) * 100) / 100
+      : 0;
     const pct = toSafeNumber(settings.cashbackPct, 5, 0, 50);
     const cap = toSafeNumber(settings.maxCashbackPerOrder, 30, 0, 500);
-    const estimatedCashback = Math.min(cap, Math.round(((taxableFood * pct) / 100) * 100) / 100);
+    const estimatedCashback = feeCalc.allowed
+      ? Math.min(cap, Math.round(((taxableFood * pct) / 100) * 100) / 100)
+      : 0;
     res.json({
       allowed: feeCalc.allowed,
       reason: feeCalc.reason || '',

@@ -54,10 +54,10 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
       listenable: widget.cart,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFFFAFAF9),
+          backgroundColor: const Color(0xFFF7F3EA),
           appBar: AppBar(
             backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF1C1917),
+            foregroundColor: const Color(0xFF292525),
             elevation: 0,
             title: Text(
               r.name,
@@ -66,7 +66,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
           ),
           body: _loading
               ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFFEA580C)),
+                  child: CircularProgressIndicator(color: Color(0xFF4A0712)),
                 )
               : _error != null
                   ? Center(child: Text(_error!))
@@ -78,7 +78,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE7E5E4)),
+                            border: Border.all(color: const Color(0xFFE9E1D8)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +96,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 12,
-                                  color: Color(0xFF1C1917),
+                                  color: Color(0xFF292525),
                                 ),
                               ),
                               if (r.fssaiNumber.isNotEmpty) ...[
@@ -105,7 +105,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                                   'FSSAI Lic. No. ${r.fssaiNumber}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF78716C),
+                                    color: Color(0xFF89817E),
                                   ),
                                 ),
                               ],
@@ -118,7 +118,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1C1917),
+                            color: Color(0xFF292525),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -153,7 +153,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                         widget.onOpenCart();
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEA580C),
+                        backgroundColor: const Color(0xFF4A0712),
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(
@@ -203,7 +203,7 @@ class _DishTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE7E5E4)),
+        border: Border.all(color: const Color(0xFFE9E1D8)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,7 +220,7 @@ class _DishTile extends StatelessWidget {
                       decoration: BoxDecoration(
                         border: Border.all(
                           color: item.isVeg
-                              ? const Color(0xFF059669)
+                              ? const Color(0xFF4A0712)
                               : const Color(0xFFDC2626),
                         ),
                         borderRadius: BorderRadius.circular(3),
@@ -229,7 +229,7 @@ class _DishTile extends StatelessWidget {
                       child: CircleAvatar(
                         radius: 3.5,
                         backgroundColor: item.isVeg
-                            ? const Color(0xFF059669)
+                            ? const Color(0xFF4A0712)
                             : const Color(0xFFDC2626),
                       ),
                     ),
@@ -240,7 +240,7 @@ class _DishTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFFEA580C),
+                          color: Color(0xFF4A0712),
                         ),
                       ),
                     ],
@@ -252,7 +252,7 @@ class _DishTile extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
-                    color: Color(0xFF1C1917),
+                    color: Color(0xFF292525),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -261,7 +261,7 @@ class _DishTile extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF1C1917),
+                    color: Color(0xFF292525),
                   ),
                 ),
                 if (item.description.isNotEmpty) ...[
@@ -270,7 +270,7 @@ class _DishTile extends StatelessWidget {
                     item.description,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF78716C),
+                      color: Color(0xFF89817E),
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -292,15 +292,15 @@ class _DishTile extends StatelessWidget {
                           item.imageUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
-                            color: const Color(0xFFFFEDD5),
+                            color: const Color(0xFFF0D9A0),
                             child: const Icon(Icons.fastfood,
-                                color: Color(0xFFEA580C)),
+                                color: Color(0xFF4A0712)),
                           ),
                         )
                       : Container(
-                          color: const Color(0xFFFFEDD5),
+                          color: const Color(0xFFF0D9A0),
                           child: const Icon(Icons.fastfood,
-                              color: Color(0xFFEA580C)),
+                              color: Color(0xFF4A0712)),
                         ),
                 ),
               ),
@@ -308,7 +308,7 @@ class _DishTile extends StatelessWidget {
               if (!item.isAvailable)
                 const Text(
                   'Sold Out',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+                  style: TextStyle(fontSize: 11, color: Color(0xFF89817E)),
                 )
               else if (qty == 0)
                 SizedBox(
@@ -317,8 +317,8 @@ class _DishTile extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: onAdd,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFEA580C),
-                      side: const BorderSide(color: Color(0xFFEA580C)),
+                      foregroundColor: const Color(0xFF4A0712),
+                      side: const BorderSide(color: Color(0xFF4A0712)),
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -336,7 +336,7 @@ class _DishTile extends StatelessWidget {
                   width: 92,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEA580C),
+                    color: const Color(0xFF4A0712),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(

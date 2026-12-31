@@ -45,10 +45,10 @@ class _CartScreenState extends State<CartScreen> {
       builder: (context, _) {
         final cart = widget.cart;
         return Scaffold(
-          backgroundColor: const Color(0xFFFAFAF9),
+          backgroundColor: const Color(0xFFF7F3EA),
           appBar: AppBar(
             backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF1C1917),
+            foregroundColor: const Color(0xFF292525),
             elevation: 0,
             title: const Text(
               'Your Cart',
@@ -67,7 +67,7 @@ class _CartScreenState extends State<CartScreen> {
                   child: Text(
                     'Your cart is empty.\nPick delicious dishes from Restaurants!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF78716C)),
+                    style: TextStyle(color: Color(0xFF89817E)),
                   ),
                 )
               : ListView(
@@ -87,7 +87,7 @@ class _CartScreenState extends State<CartScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE7E5E4)),
+                            border: Border.all(color: const Color(0xFFE9E1D8)),
                           ),
                           child: Row(
                             children: [
@@ -117,7 +117,7 @@ class _CartScreenState extends State<CartScreen> {
                                     onPressed: () =>
                                         cart.decrementItem(line.item.id),
                                     icon: const Icon(Icons.remove_circle_outline,
-                                        color: Color(0xFFEA580C)),
+                                        color: Color(0xFF4A0712)),
                                   ),
                                   Text(
                                     '${line.quantity}',
@@ -128,7 +128,7 @@ class _CartScreenState extends State<CartScreen> {
                                     onPressed: () => cart.addItem(
                                         cart.restaurant!, line.item),
                                     icon: const Icon(Icons.add_circle_outline,
-                                        color: Color(0xFFEA580C)),
+                                        color: Color(0xFF4A0712)),
                                   ),
                                 ],
                               ),
@@ -153,7 +153,7 @@ class _CartScreenState extends State<CartScreen> {
                           return ChoiceChip(
                             label: Text(c.code),
                             selected: selected,
-                            selectedColor: const Color(0xFFFFEDD5),
+                            selectedColor: const Color(0xFFF0D9A0),
                             onSelected: (on) =>
                                 cart.applyCoupon(on ? c : null),
                           );
@@ -177,9 +177,9 @@ class _CartScreenState extends State<CartScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED),
+                        color: const Color(0xFFF7F3EA),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFFED7AA)),
+                        border: Border.all(color: const Color(0xFFD8B66B)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,7 +192,7 @@ class _CartScreenState extends State<CartScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 12,
-                                  color: Color(0xFF9A3412),
+                                  color: Color(0xFF4A0712),
                                 ),
                               ),
                               Text(
@@ -202,7 +202,7 @@ class _CartScreenState extends State<CartScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
-                                  color: Color(0xFFEA580C),
+                                  color: Color(0xFF4A0712),
                                 ),
                               ),
                             ],
@@ -212,7 +212,7 @@ class _CartScreenState extends State<CartScreen> {
                             min: 0.5,
                             max: cart.config.maxDeliveryRadiusKm,
                             divisions: 35,
-                            activeColor: const Color(0xFFEA580C),
+                            activeColor: const Color(0xFF4A0712),
                             onChanged: cart.setDistanceKm,
                           ),
                           Text(
@@ -221,7 +221,7 @@ class _CartScreenState extends State<CartScreen> {
                                 : 'Add ₹${(cart.config.freeDeliveryMinOrder - cart.taxableFood).toStringAsFixed(0)} more to get first ${cart.config.freeDeliveryKm.toStringAsFixed(0)} km FREE delivery!',
                             style: const TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF7C2D12),
+                              color: Color(0xFF650D1C),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -245,14 +245,14 @@ class _CartScreenState extends State<CartScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE7E5E4)),
+                        border: Border.all(color: const Color(0xFFE9E1D8)),
                       ),
                       child: Column(
                         children: [
                           _billRow('Item Subtotal', cart.subtotal),
                           if (cart.discount > 0)
                             _billRow('Coupon Discount', -cart.discount,
-                                color: const Color(0xFF059669)),
+                                color: const Color(0xFF4A0712)),
                           _billRow(
                             'Delivery (${cart.deliveryRuleLabel})',
                             cart.deliveryFee,
@@ -273,7 +273,7 @@ class _CartScreenState extends State<CartScreen> {
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF047857),
+                                  color: Color(0xFF650D1C),
                                 ),
                               ),
                             ),
@@ -290,7 +290,7 @@ class _CartScreenState extends State<CartScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEA580C),
+                        backgroundColor: const Color(0xFF4A0712),
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(
@@ -326,7 +326,7 @@ class _CartScreenState extends State<CartScreen> {
             style: TextStyle(
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               fontSize: bold ? 16 : 13,
-              color: color ?? const Color(0xFF1C1917),
+              color: color ?? const Color(0xFF292525),
             ),
           ),
         ],

@@ -88,4 +88,42 @@ class ApiService {
     }
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
+
+  static Future<Map<String, dynamic>> fetchQuote({
+    required double subtotal,
+    required double distanceKm,
+    double discountAmount = 0,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/orders/quote');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'subtotal': subtotal,
+            'discountAmount': discountAmount,
+            'distanceKm': distanceKm,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Unable to fetch delivery quote (${res.statusCode})');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> cancelOrder(
+    String orderId,
+    String idToken,
+  ) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/api/orders/$orderId/cancel');
+    final res = await http
+        .post(uri, headers: {'Authorization': 'Bearer $idToken'})
+        .timeout(const Duration(seconds: 12));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw Exception(body['error']?.toString() ?? 'Unable to cancel order');
+    }
+    return body;
+  }
 }

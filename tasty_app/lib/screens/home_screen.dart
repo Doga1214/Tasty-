@@ -79,22 +79,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAF9),
+      backgroundColor: const Color(0xFFF7F3EA),
       body: RefreshIndicator(
-        color: const Color(0xFFEA580C),
+        color: const Color(0xFF4A0712),
         onRefresh: _loadData,
         child: CustomScrollView(
           slivers: [
             SliverAppBar(
               expandedHeight: 188,
               pinned: true,
-              backgroundColor: const Color(0xFFEA580C),
+              backgroundColor: const Color(0xFF4A0712),
               foregroundColor: Colors.white,
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFFEA580C), Color(0xFFF59E0B)],
+                      colors: [Color(0xFF4A0712), Color(0xFF30040B)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: const Text(
                               'T',
                               style: TextStyle(
-                                color: Color(0xFFEA580C),
+                                color: Color(0xFF4A0712),
                                 fontWeight: FontWeight.w900,
                                 fontSize: 20,
                               ),
@@ -137,9 +137,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'Hot food from nearby kitchens',
+                                  'Food • Faster • Near You',
                                   style: TextStyle(
-                                    color: Color(0xFFFFEDD5),
+                                    color: Color(0xFFF0D9A0),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -157,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               onChanged: _onSearchChanged,
                               onSubmitted: (_) => _loadData(),
                               decoration: InputDecoration(
-                                hintText: 'Search biryani, dosa, or city...',
+                                hintText: 'Search for food, restaurants, cuisines...',
                                 hintStyle: const TextStyle(fontSize: 13),
                                 prefixIcon: const Icon(Icons.search, size: 20),
                                 filled: true,
@@ -179,13 +179,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               _loadData();
                             },
                             label: const Text('Veg'),
-                            selectedColor: const Color(0xFF059669),
+                            selectedColor: const Color(0xFF4A0712),
                             checkmarkColor: Colors.white,
                             backgroundColor: Colors.white,
                             labelStyle: TextStyle(
                               color: _vegOnly
                                   ? Colors.white
-                                  : const Color(0xFF1C1917),
+                                  : const Color(0xFF292525),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -228,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFEDD5),
+                                color: const Color(0xFFF0D9A0),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -262,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? const SliverFillRemaining(
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: Color(0xFFEA580C),
+                          color: Color(0xFF4A0712),
                         ),
                       ),
                     )
@@ -281,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ElevatedButton(
                                   onPressed: _loadData,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFFEA580C),
+                                    backgroundColor: const Color(0xFF4A0712),
                                     foregroundColor: Colors.white,
                                   ),
                                   child: const Text('Retry'),
@@ -296,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Text(
                                   'No restaurants found yet.\nAdd restaurants in the Tasty Admin Panel.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Color(0xFF78716C)),
+                                  style: TextStyle(color: Color(0xFF89817E)),
                                 ),
                               ),
                             )
@@ -348,7 +348,7 @@ class _RestaurantCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE7E5E4)),
+            border: Border.all(color: const Color(0xFFE9E1D8)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,9 +376,9 @@ class _RestaurantCard extends StatelessWidget {
                           if (restaurant.isSponsored)
                             _badge('Sponsored', const Color(0xFFD97706)),
                           if (restaurant.isVegOnly)
-                            _badge('Pure Veg', const Color(0xFF059669)),
+                            _badge('Pure Veg', const Color(0xFF4A0712)),
                           if (restaurant.isFeatured && !restaurant.isSponsored)
-                            _badge('Featured', const Color(0xFF1C1917)),
+                            _badge('Featured', const Color(0xFF292525)),
                         ],
                       ),
                     ),
@@ -399,7 +399,7 @@ class _RestaurantCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF1C1917),
+                            color: Color(0xFF292525),
                           ),
                         ),
                       ),
@@ -420,7 +420,7 @@ class _RestaurantCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF1C1917),
+                              color: Color(0xFF292525),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -431,7 +431,7 @@ class _RestaurantCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF059669),
+                            color: const Color(0xFF4A0712),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -468,7 +468,7 @@ class _RestaurantCard extends StatelessWidget {
                       '${restaurant.city}  •  ₹${restaurant.deliveryFee.toStringAsFixed(0)} delivery  •  Min ₹${restaurant.minOrder.toStringAsFixed(0)}',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF78716C),
+                        color: Color(0xFF89817E),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -502,14 +502,14 @@ class _RestaurantCard extends StatelessWidget {
 
   Widget _placeholder() {
     return Container(
-      color: const Color(0xFFFFEDD5),
+      color: const Color(0xFFF0D9A0),
       alignment: Alignment.center,
       child: Text(
         restaurant.name.isNotEmpty ? restaurant.name[0] : 'T',
         style: const TextStyle(
           fontSize: 42,
           fontWeight: FontWeight.w900,
-          color: Color(0xFFEA580C),
+          color: Color(0xFF4A0712),
         ),
       ),
     );

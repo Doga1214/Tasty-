@@ -8,6 +8,16 @@ const String kApiBaseUrl = String.fromEnvironment(
   defaultValue: 'https://tasty-app-987225304322.asia-southeast1.run.app',
 );
 
+const Color kBurgundy = Color(0xFF4A0712);
+const Color kDeepWine = Color(0xFF30040B);
+const Color kChampagneGold = Color(0xFFD8B66B);
+const Color kSoftGold = Color(0xFFF0D9A0);
+const Color kWarmIvory = Color(0xFFF7F3EA);
+const Color kCoralOrange = Color(0xFFF36B21);
+const Color kCharcoal = Color(0xFF292525);
+const Color kMutedGrey = Color(0xFF89817E);
+const Color kLightBorder = Color(0xFFE9E1D8);
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const TastyVendorApp());
@@ -22,11 +32,28 @@ class TastyVendorApp extends StatelessWidget {
       title: 'Tasty Vendor',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0F766E),
-          brightness: Brightness.light,
-        ),
         useMaterial3: true,
+        colorScheme: const ColorScheme.light(
+          primary: kBurgundy,
+          onPrimary: kSoftGold,
+          secondary: kChampagneGold,
+          onSecondary: kDeepWine,
+          tertiary: kCoralOrange,
+          surface: Colors.white,
+          onSurface: kCharcoal,
+        ),
+        scaffoldBackgroundColor: kWarmIvory,
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: kBurgundy,
+          iconTheme: WidgetStateProperty.resolveWith((states) =>
+              IconThemeData(color: states.contains(WidgetState.selected) ? kSoftGold : kMutedGrey)),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: states.contains(WidgetState.selected) ? kBurgundy : kMutedGrey,
+              )),
+        ),
       ),
       home: const VendorHomeShell(),
     );
@@ -88,39 +115,50 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
       _buildPayoutsAndAdsTab(),
     ];
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F4),
+      backgroundColor: kWarmIvory,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F766E),
-        foregroundColor: Colors.white,
+        backgroundColor: kBurgundy,
+        foregroundColor: kSoftGold,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tasty Vendor', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            Text('0% Commission Kitchen Hub • Chakdaha', style: TextStyle(fontSize: 11, color: Color(0xFFCCFBF1))),
+            Text('TASTY VENDOR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: 0.8)),
+            Text('0% Commission Kitchen Hub • Chakdaha', style: TextStyle(fontSize: 11, color: kChampagneGold)),
           ],
         ),
         actions: [
           Row(
             children: [
-              Text(_storeOpen ? 'OPEN' : 'PAUSED', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(_storeOpen ? 'OPEN' : 'PAUSED', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kSoftGold)),
               Switch(
                 value: _storeOpen,
                 onChanged: (v) => setState(() => _storeOpen = v),
-                activeThumbColor: const Color(0xFF34D399),
+                activeThumbColor: kChampagneGold,
+                activeTrackColor: kDeepWine,
               ),
             ],
           ),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1.5),
+          child: ColoredBox(color: kChampagneGold, child: SizedBox(height: 1.5, width: double.infinity)),
+        ),
       ),
-      body: RefreshIndicator(onRefresh: _loadPublicOverview, child: pages[_tab]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Menu'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Payouts'),
-        ],
+      body: RefreshIndicator(color: kBurgundy, onRefresh: _loadPublicOverview, child: pages[_tab]),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: kChampagneGold, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
+            NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Kitchens'),
+            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Payouts'),
+          ],
+        ),
       ),
     );
   }
@@ -134,14 +172,15 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
           subtitle: _storeOpen
               ? 'Orders sync securely with Pickup OTP handoff. Sign in on the Partner Portal to manage live orders.'
               : 'Toggle OPEN above when ready to receive incoming Chakdaha orders.',
-          color: _storeOpen ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
-          border: _storeOpen ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
+          color: _storeOpen ? kDeepWine : const Color(0xFFFEF2F2),
+          border: _storeOpen ? kChampagneGold : const Color(0xFFFECACA),
+          dark: _storeOpen,
         ),
         const SizedBox(height: 14),
         if (_loading)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: kBurgundy)))
         else ...[
-          const Text('Partner Workflow', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const Text('Partner Workflow', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kBurgundy)),
           const SizedBox(height: 10),
           _stepTile('1. Accept Order', 'Review items & cooking notes, tap Accept with prep time.'),
           _stepTile('2. Prepare & Mark Ready', 'Food packed? Tap Ready to alert nearby Tasty Riders.'),
@@ -150,12 +189,12 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
           ElevatedButton.icon(
             onPressed: () => _openUrl(kApiBaseUrl),
             icon: const Icon(Icons.login),
-            label: const Text('Open Partner Sign-In Portal', style: TextStyle(fontWeight: FontWeight.w700)),
+            label: const Text('Open Partner Sign-In Portal', style: TextStyle(fontWeight: FontWeight.w800)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0F766E),
+              backgroundColor: kCoralOrange,
               foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
         ],
@@ -169,7 +208,7 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
       children: [
         Text(
           'Live Kitchens (${_restaurants.length})',
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: kBurgundy),
         ),
         const SizedBox(height: 10),
         if (_restaurants.isEmpty)
@@ -177,7 +216,7 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
             title: 'No approved restaurants yet',
             subtitle: 'Add restaurants in the Tasty Admin Console to see them synced here.',
             color: Colors.white,
-            border: const Color(0xFFE7E5E4),
+            border: kLightBorder,
           )
         else
           ..._restaurants.map((r) => Container(
@@ -185,8 +224,8 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE7E5E4)),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: kLightBorder),
                 ),
                 child: Row(
                   children: [
@@ -196,22 +235,29 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
                         children: [
                           Text(
                             (r['name'] ?? 'Kitchen').toString(),
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kCharcoal),
                           ),
                           Text(
                             '${r['cuisine'] ?? ''} • ${r['city'] ?? 'Chakdaha'}',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                            style: const TextStyle(fontSize: 12, color: kMutedGrey),
                           ),
                           Text(
                             'FSSAI: ${r['fssaiNumber'] ?? 'Pending'}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+                            style: const TextStyle(fontSize: 11, color: kMutedGrey),
                           ),
                         ],
                       ),
                     ),
                     Chip(
-                      label: Text(r['isOpen'] == false ? 'Paused' : 'Open', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      backgroundColor: r['isOpen'] == false ? const Color(0xFFF5F5F4) : const Color(0xFFECFDF5),
+                      label: Text(
+                        r['isOpen'] == false ? 'Paused' : 'Open',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: r['isOpen'] == false ? kMutedGrey : kSoftGold,
+                        ),
+                      ),
+                      backgroundColor: r['isOpen'] == false ? kWarmIvory : kBurgundy,
                     ),
                   ],
                 ),
@@ -232,11 +278,12 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
         _statusCard(
           title: '0% Restaurant Commission Guarantee',
           subtitle: 'Keep 100% of your food sales on Tasty Chakdaha. GST u/s 9(5) is collected separately on the customer invoice.',
-          color: const Color(0xFFCCFBF1),
-          border: const Color(0xFF5EEAD4),
+          color: kDeepWine,
+          border: kChampagneGold,
+          dark: true,
         ),
         const SizedBox(height: 16),
-        const Text('Sponsored Growth Plans (Optional)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        const Text('Sponsored Growth Plans (Optional)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kBurgundy)),
         const SizedBox(height: 10),
         ...plans.entries.map((entry) {
           final p = entry.value as Map<String, dynamic>;
@@ -245,8 +292,8 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFDBA74)),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: kChampagneGold),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -255,12 +302,12 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text((p['label'] ?? entry.key).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      const Text('30-day slot • Clearly labeled Sponsored', style: TextStyle(fontSize: 12, color: Color(0xFF78716C))),
+                      Text((p['label'] ?? entry.key).toString(), style: const TextStyle(fontWeight: FontWeight.w800, color: kCharcoal)),
+                      const Text('30-day slot • Clearly labeled Sponsored', style: TextStyle(fontSize: 12, color: kMutedGrey)),
                     ],
                   ),
                 ),
-                Text('₹${p['feeInr']}/mo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFFEA580C))),
+                Text('₹${p['feeInr']}/mo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kCoralOrange)),
               ],
             ),
           );
@@ -268,7 +315,7 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
         const SizedBox(height: 10),
         TextButton(
           onPressed: () => _openUrl('$kApiBaseUrl/terms'),
-          child: const Text('View Partner & Consumer Terms'),
+          child: const Text('View Partner & Consumer Terms', style: TextStyle(color: kBurgundy, fontWeight: FontWeight.w700)),
         ),
       ],
     );
@@ -279,20 +326,21 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
     required String subtitle,
     required Color color,
     required Color border,
+    bool dark = false,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: dark ? kSoftGold : kCharcoal)),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF44403C))),
+          Text(subtitle, style: TextStyle(fontSize: 13, color: dark ? Colors.white70 : kMutedGrey)),
         ],
       ),
     );
@@ -304,15 +352,15 @@ class _VendorHomeShellState extends State<VendorHomeShell> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE7E5E4)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLightBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kBurgundy)),
           const SizedBox(height: 2),
-          Text(body, style: const TextStyle(fontSize: 12, color: Color(0xFF57534E))),
+          Text(body, style: const TextStyle(fontSize: 12, color: kMutedGrey)),
         ],
       ),
     );

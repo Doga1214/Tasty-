@@ -19,23 +19,24 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cfg = cart.config;
     return Scaffold(
-      backgroundColor: TastyColors.warmIvory,
+      backgroundColor: TastyColors.canvas,
       appBar: AppBar(
-        backgroundColor: TastyColors.burgundy,
-        foregroundColor: TastyColors.softGold,
+        backgroundColor: TastyColors.white,
+        foregroundColor: TastyColors.ink,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Profile & Account', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            Text('WhatsApp Login, Support & Legal', style: TextStyle(fontSize: 11, color: TastyColors.champagneGold)),
+            Text('WhatsApp Login, Support & Legal', style: TextStyle(fontSize: 11, color: TastyColors.mutedGrey)),
           ],
         ),
         bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.5),
+          preferredSize: Size.fromHeight(1),
           child: ColoredBox(
-            color: TastyColors.champagneGold,
-            child: SizedBox(height: 1.5, width: double.infinity),
+            color: TastyColors.lightBorder,
+            child: SizedBox(height: 1, width: double.infinity),
           ),
         ),
       ),
@@ -45,21 +46,27 @@ class ProfileScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: TastyColors.deepWine,
+              gradient: const LinearGradient(
+                colors: [TastyColors.primaryOrange, TastyColors.orangeDeep],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: TastyColors.champagneGold),
+              boxShadow: const [
+                BoxShadow(color: Color(0x28FC8019), blurRadius: 14, offset: Offset(0, 4)),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Quick Sign-In',
-                  style: TextStyle(color: TastyColors.softGold, fontWeight: FontWeight.w800, fontSize: 16),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Login fast using WhatsApp or Gmail OTP — no password needed.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(color: Color(0xFFFFEEDD), fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
@@ -76,8 +83,8 @@ class ProfileScreen extends StatelessWidget {
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
                   label: const Text('Login with WhatsApp / Gmail OTP'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: TastyColors.coralOrange,
-                    foregroundColor: TastyColors.white,
+                    backgroundColor: Colors.white,
+                    foregroundColor: TastyColors.primaryOrange,
                     minimumSize: const Size.fromHeight(46),
                   ),
                 ),
@@ -91,16 +98,19 @@ class ProfileScreen extends StatelessWidget {
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: TastyColors.lightBorder),
+              boxShadow: const [
+                BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Grievance Officer & Support',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.burgundy),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.ink),
                 ),
                 const SizedBox(height: 6),
-                Text(cfg.grievanceOfficerName, style: const TextStyle(color: TastyColors.charcoal, fontWeight: FontWeight.w600)),
+                Text(cfg.grievanceOfficerName, style: const TextStyle(color: TastyColors.ink, fontWeight: FontWeight.w600)),
                 Text(
                   cfg.grievanceOfficerEmail,
                   style: const TextStyle(color: TastyColors.mutedGrey, fontSize: 13),
@@ -151,13 +161,13 @@ class ProfileScreen extends StatelessWidget {
         child: ListTile(
           leading: Icon(
             icon,
-            color: danger ? TastyColors.crimson : TastyColors.burgundy,
+            color: danger ? TastyColors.nonVegRed : TastyColors.primaryOrange,
           ),
           title: Text(
             title,
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: danger ? TastyColors.crimson : TastyColors.charcoal,
+              color: danger ? TastyColors.nonVegRed : TastyColors.ink,
             ),
           ),
           trailing: const Icon(Icons.open_in_new, size: 18, color: TastyColors.mutedGrey),

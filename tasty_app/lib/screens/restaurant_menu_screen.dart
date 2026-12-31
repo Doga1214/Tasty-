@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../state/cart_controller.dart';
+import '../theme/tasty_theme.dart';
 
 class RestaurantMenuScreen extends StatefulWidget {
   final Restaurant restaurant;
@@ -54,19 +55,24 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
       listenable: widget.cart,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFFF7F3EA),
+          backgroundColor: TastyColors.canvas,
           appBar: AppBar(
             backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF292525),
+            foregroundColor: TastyColors.ink,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
             title: Text(
               r.name,
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
             ),
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: ColoredBox(color: TastyColors.lightBorder, child: SizedBox(height: 1, width: double.infinity)),
+            ),
           ),
           body: _loading
               ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF4A0712)),
+                  child: CircularProgressIndicator(color: TastyColors.primaryOrange),
                 )
               : _error != null
                   ? Center(child: Text(_error!))
@@ -78,7 +84,10 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE9E1D8)),
+                            border: Border.all(color: TastyColors.lightBorder),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+                            ],
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,26 +95,48 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                               Text(
                                 r.cuisine,
                                 style: const TextStyle(
-                                  color: Color(0xFF57534E),
+                                  color: TastyColors.mutedGrey,
                                   fontSize: 13,
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              Text(
-                                '⭐ ${r.rating.toStringAsFixed(1)} (${r.reviewCount} reviews)  •  ${r.deliveryTimeMins} mins  •  ₹${r.deliveryFee.toStringAsFixed(0)} fee',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
-                                  color: Color(0xFF292525),
-                                ),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: TastyColors.vegGreen,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '★ ${r.rating.toStringAsFixed(1)}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 11.5,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '(${r.reviewCount} reviews) • ${r.deliveryTimeMins} mins • ₹${r.deliveryFee.toStringAsFixed(0)} fee',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12,
+                                        color: TastyColors.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               if (r.fssaiNumber.isNotEmpty) ...[
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 Text(
                                   'FSSAI Lic. No. ${r.fssaiNumber}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFF89817E),
+                                    color: TastyColors.mutedGrey,
                                   ),
                                 ),
                               ],
@@ -117,8 +148,8 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                           'Menu',
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF292525),
+                            fontWeight: FontWeight.w900,
+                            color: TastyColors.ink,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -153,7 +184,7 @@ class _RestaurantMenuScreenState extends State<RestaurantMenuScreen> {
                         widget.onOpenCart();
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4A0712),
+                        backgroundColor: TastyColors.vegGreen,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(
@@ -203,7 +234,10 @@ class _DishTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE9E1D8)),
+        border: Border.all(color: TastyColors.lightBorder),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,8 +254,8 @@ class _DishTile extends StatelessWidget {
                       decoration: BoxDecoration(
                         border: Border.all(
                           color: item.isVeg
-                              ? const Color(0xFF4A0712)
-                              : const Color(0xFFDC2626),
+                              ? TastyColors.vegGreen
+                              : TastyColors.nonVegRed,
                         ),
                         borderRadius: BorderRadius.circular(3),
                       ),
@@ -229,8 +263,8 @@ class _DishTile extends StatelessWidget {
                       child: CircleAvatar(
                         radius: 3.5,
                         backgroundColor: item.isVeg
-                            ? const Color(0xFF4A0712)
-                            : const Color(0xFFDC2626),
+                            ? TastyColors.vegGreen
+                            : TastyColors.nonVegRed,
                       ),
                     ),
                     if (item.isBestseller) ...[
@@ -240,7 +274,7 @@ class _DishTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF4A0712),
+                          color: TastyColors.orangeDark,
                         ),
                       ),
                     ],
@@ -250,9 +284,9 @@ class _DishTile extends StatelessWidget {
                 Text(
                   item.name,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     fontSize: 15,
-                    color: Color(0xFF292525),
+                    color: TastyColors.ink,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -261,7 +295,7 @@ class _DishTile extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF292525),
+                    color: TastyColors.ink,
                   ),
                 ),
                 if (item.description.isNotEmpty) ...[
@@ -270,7 +304,7 @@ class _DishTile extends StatelessWidget {
                     item.description,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF89817E),
+                      color: TastyColors.mutedGrey,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -285,22 +319,22 @@ class _DishTile extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
-                  width: 92,
-                  height: 76,
+                  width: 98,
+                  height: 82,
                   child: item.imageUrl.isNotEmpty
                       ? Image.network(
                           item.imageUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
-                            color: const Color(0xFFF0D9A0),
+                            color: TastyColors.orangeSoft,
                             child: const Icon(Icons.fastfood,
-                                color: Color(0xFF4A0712)),
+                                color: TastyColors.primaryOrange),
                           ),
                         )
                       : Container(
-                          color: const Color(0xFFF0D9A0),
+                          color: TastyColors.orangeSoft,
                           child: const Icon(Icons.fastfood,
-                              color: Color(0xFF4A0712)),
+                              color: TastyColors.primaryOrange),
                         ),
                 ),
               ),
@@ -308,17 +342,18 @@ class _DishTile extends StatelessWidget {
               if (!item.isAvailable)
                 const Text(
                   'Sold Out',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF89817E)),
+                  style: TextStyle(fontSize: 11, color: TastyColors.mutedGrey),
                 )
               else if (qty == 0)
                 SizedBox(
-                  width: 92,
+                  width: 98,
                   height: 34,
                   child: OutlinedButton(
                     onPressed: onAdd,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF4A0712),
-                      side: const BorderSide(color: Color(0xFF4A0712)),
+                      foregroundColor: TastyColors.vegGreen,
+                      side: const BorderSide(color: TastyColors.vegBorder, width: 1.4),
+                      backgroundColor: TastyColors.vegSoft,
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -333,10 +368,10 @@ class _DishTile extends StatelessWidget {
                 )
               else
                 Container(
-                  width: 92,
+                  width: 98,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4A0712),
+                    color: TastyColors.vegGreen,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(

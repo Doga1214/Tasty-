@@ -131,10 +131,10 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TastyColors.burgundy,
+          backgroundColor: TastyColors.vegGreen,
           content: Text(
             '${_useEmail ? 'Gmail' : 'WhatsApp'} OTP verified! Native Firebase Auth activates after SDK setup.',
-            style: const TextStyle(color: TastyColors.softGold),
+            style: const TextStyle(color: Colors.white),
           ),
         ),
       );
@@ -157,29 +157,30 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TastyColors.warmIvory,
+      backgroundColor: TastyColors.canvas,
       appBar: AppBar(
-        backgroundColor: TastyColors.burgundy,
-        foregroundColor: TastyColors.softGold,
+        backgroundColor: TastyColors.white,
+        foregroundColor: TastyColors.ink,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               '${widget.brandName.toUpperCase()} LOGIN',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, letterSpacing: 0.8),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, letterSpacing: 0.6),
             ),
             Text(
               'WhatsApp & Gmail OTP • ${widget.launchCity}',
-              style: const TextStyle(fontSize: 11, color: TastyColors.champagneGold),
+              style: const TextStyle(fontSize: 11, color: TastyColors.mutedGrey),
             ),
           ],
         ),
         bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.5),
+          preferredSize: Size.fromHeight(1),
           child: ColoredBox(
-            color: TastyColors.champagneGold,
-            child: SizedBox(height: 1.5, width: double.infinity),
+            color: TastyColors.lightBorder,
+            child: SizedBox(height: 1, width: double.infinity),
           ),
         ),
       ),
@@ -189,9 +190,15 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: TastyColors.deepWine,
+              gradient: const LinearGradient(
+                colors: [TastyColors.primaryOrange, TastyColors.orangeDeep],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: TastyColors.champagneGold),
+              boxShadow: const [
+                BoxShadow(color: Color(0x28FC8019), blurRadius: 14, offset: Offset(0, 4)),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,14 +207,14 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                   children: [
                     Icon(
                       _useEmail ? Icons.mail_outline : Icons.chat_bubble_outline,
-                      color: TastyColors.champagneGold,
+                      color: Colors.white,
                       size: 22,
                     ),
                     const SizedBox(width: 8),
                     Text(
                       _useEmail ? 'Gmail / Email OTP' : 'WhatsApp OTP Sign-In',
                       style: const TextStyle(
-                        color: TastyColors.softGold,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 18,
                       ),
@@ -219,7 +226,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                   _otpStep
                       ? 'Enter the 6-digit code sent to $_maskedTarget.'
                       : 'Fast, passwordless login via WhatsApp or Gmail OTP.',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                  style: const TextStyle(color: Color(0xFFFFEEDD), fontSize: 12.5),
                 ),
               ],
             ),
@@ -241,8 +248,8 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                     icon: const Icon(Icons.chat_bubble_outline, size: 16),
                     label: const Text('WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     style: FilledButton.styleFrom(
-                      backgroundColor: !_useEmail ? TastyColors.burgundy : Colors.transparent,
-                      foregroundColor: !_useEmail ? TastyColors.softGold : TastyColors.mutedGrey,
+                      backgroundColor: !_useEmail ? TastyColors.primaryOrange : Colors.transparent,
+                      foregroundColor: !_useEmail ? Colors.white : TastyColors.mutedGrey,
                       elevation: 0,
                     ),
                   ),
@@ -253,8 +260,8 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                     icon: const Icon(Icons.mail_outline, size: 16),
                     label: const Text('Gmail OTP', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     style: FilledButton.styleFrom(
-                      backgroundColor: _useEmail ? TastyColors.burgundy : Colors.transparent,
-                      foregroundColor: _useEmail ? TastyColors.softGold : TastyColors.mutedGrey,
+                      backgroundColor: _useEmail ? TastyColors.primaryOrange : Colors.transparent,
+                      foregroundColor: _useEmail ? Colors.white : TastyColors.mutedGrey,
                       elevation: 0,
                     ),
                   ),
@@ -273,7 +280,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
               ),
               child: Text(
                 _error!,
-                style: const TextStyle(color: TastyColors.crimson, fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(color: TastyColors.nonVegRed, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(height: 14),
@@ -284,6 +291,9 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
               color: TastyColors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: TastyColors.lightBorder),
+              boxShadow: const [
+                BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+              ],
             ),
             child: _otpStep
                 ? Column(
@@ -298,7 +308,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 8,
-                          color: TastyColors.burgundy,
+                          color: TastyColors.primaryOrange,
                         ),
                         decoration: InputDecoration(
                           labelText: '6-Digit ${_useEmail ? 'Gmail' : 'WhatsApp'} OTP',
@@ -309,7 +319,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                       ElevatedButton(
                         onPressed: _loading ? null : _verifyOtp,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: TastyColors.coralOrange,
+                          backgroundColor: TastyColors.primaryOrange,
                           foregroundColor: TastyColors.white,
                           minimumSize: const Size.fromHeight(50),
                         ),
@@ -327,7 +337,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                             }),
                             child: Text(
                               'Change ${_useEmail ? 'Email' : 'Number'}',
-                              style: const TextStyle(color: TastyColors.burgundy, fontWeight: FontWeight.w700),
+                              style: const TextStyle(color: TastyColors.ink, fontWeight: FontWeight.w700),
                             ),
                           ),
                           if (_resendSec > 0)
@@ -335,7 +345,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                           else
                             TextButton(
                               onPressed: _loading ? null : _sendOtp,
-                              child: const Text('Resend OTP', style: TextStyle(color: TastyColors.coralOrange, fontWeight: FontWeight.w700)),
+                              child: const Text('Resend OTP', style: TextStyle(color: TastyColors.primaryOrange, fontWeight: FontWeight.w700)),
                             ),
                         ],
                       ),
@@ -352,7 +362,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                           decoration: const InputDecoration(
                             labelText: 'Gmail / Email Address',
                             hintText: 'you@gmail.com',
-                            prefixIcon: Icon(Icons.mail_outline, color: TastyColors.burgundy),
+                            prefixIcon: Icon(Icons.mail_outline, color: TastyColors.primaryOrange),
                           ),
                         )
                       else
@@ -366,7 +376,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                             prefixText: '+91  ',
                             prefixStyle: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: TastyColors.burgundy,
+                              color: TastyColors.primaryOrange,
                               fontSize: 15,
                             ),
                             counterText: '',
@@ -382,7 +392,7 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
                               : 'Send OTP on ${_useEmail ? 'Gmail' : 'WhatsApp'}',
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: TastyColors.coralOrange,
+                          backgroundColor: TastyColors.primaryOrange,
                           foregroundColor: TastyColors.white,
                           minimumSize: const Size.fromHeight(50),
                         ),
@@ -393,13 +403,13 @@ class _WhatsAppLoginScreenState extends State<WhatsAppLoginScreen> {
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _openWebLogin,
-            icon: const Icon(Icons.open_in_new, size: 16, color: TastyColors.burgundy),
+            icon: const Icon(Icons.open_in_new, size: 16, color: TastyColors.primaryOrange),
             label: const Text(
               'Open Web Login (WhatsApp + Gmail + Google)',
-              style: TextStyle(color: TastyColors.burgundy, fontWeight: FontWeight.w700, fontSize: 12),
+              style: TextStyle(color: TastyColors.ink, fontWeight: FontWeight.w700, fontSize: 12),
             ),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: TastyColors.champagneGold),
+              side: const BorderSide(color: TastyColors.orangeBorder),
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),

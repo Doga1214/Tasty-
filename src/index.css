@@ -1,44 +1,47 @@
 @import "tailwindcss";
 
 @theme {
-  --color-burgundy: #4A0712;
-  --color-deep-wine: #30040B;
-  --color-rich-burgundy: #650D1C;
-  --color-champagne: #D8B66B;
-  --color-soft-gold: #F0D9A0;
-  --color-ivory: #F7F3EA;
-  --color-coral: #F36B21;
-  --color-charcoal: #292525;
-  --color-muted-grey: #89817E;
-  --color-light-border: #E9E1D8;
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-heading: 'Poppins', 'Inter', sans-serif;
+  --color-tasty-orange: #FC8019;
+  --color-tasty-orange-dark: #E06B0D;
+  --color-tasty-orange-soft: #FFF3E8;
+  --color-tasty-ink: #1C1C1C;
+  --color-tasty-slate: #282C3F;
+  --color-tasty-muted: #686B78;
+  --color-tasty-bg: #F8F9FB;
+  --color-tasty-border: #EAECEF;
+  --color-tasty-veg: #1BA672;
+  --color-tasty-nonveg: #E23744;
+  --color-tasty-deal: #FFE066;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
   html {
-    background-color: #F7F3EA;
-    color: #292525;
+    background-color: #F8F9FB;
+    color: #282C3F;
     scroll-behavior: smooth;
   }
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F7F3EA;
-    color: #292525;
+    background-color: #F8F9FB;
+    color: #282C3F;
   }
   h1, h2, h3 {
-    font-family: 'Poppins', 'Inter', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   }
 }
 
 .font-luxury {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
-.gold-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, #D8B66B 25%, #F0D9A0 50%, #D8B66B 75%, transparent 100%);
+.tasty-card-shadow {
+  box-shadow: 0 4px 18px rgba(28, 28, 28, 0.06);
+}
+
+.tasty-card-shadow-hover:hover {
+  box-shadow: 0 10px 28px rgba(28, 28, 28, 0.11);
 }
 
 @keyframes tastyFadeInUp {
@@ -53,7 +56,7 @@
 }
 
 .tasty-fade-in {
-  animation: tastyFadeInUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tastyFadeInUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes tastyShimmer {
@@ -66,7 +69,7 @@
 }
 
 .tasty-skeleton {
-  background: linear-gradient(90deg, #EFE9DE 25%, #E4DACB 50%, #EFE9DE 75%);
+  background: linear-gradient(90deg, #ECEFF3 25%, #E0E4EA 50%, #ECEFF3 75%);
   background-size: 200% 100%;
   animation: tastyShimmer 1.4s ease-in-out infinite;
 }

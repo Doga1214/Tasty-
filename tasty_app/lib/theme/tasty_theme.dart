@@ -1,45 +1,60 @@
 import 'package:material_ui/material_ui.dart';
 
-/// TASTY 3.0 – LUXURY EDITION permanent brand palette.
-/// Zero green branding: Burgundy, Champagne Gold, Warm Ivory & Coral Orange.
+/// TASTY Crisp White + Coral Orange brand palette.
 class TastyColors {
   TastyColors._();
 
-  static const Color burgundy = Color(0xFF4A0712);
-  static const Color deepWine = Color(0xFF30040B);
-  static const Color richBurgundy = Color(0xFF650D1C);
-  static const Color champagneGold = Color(0xFFD8B66B);
-  static const Color softGold = Color(0xFFF0D9A0);
-  static const Color warmIvory = Color(0xFFF7F3EA);
+  static const Color primaryOrange = Color(0xFFFC8019);
+  static const Color orangeDark = Color(0xFFE06B0D);
+  static const Color orangeDeep = Color(0xFFF26B1D);
+  static const Color orangeSoft = Color(0xFFFFF3E8);
+  static const Color orangeBorder = Color(0xFFFFD6B5);
+  static const Color canvas = Color(0xFFF8F9FB);
   static const Color white = Color(0xFFFFFFFF);
-  static const Color coralOrange = Color(0xFFF36B21);
-  static const Color charcoal = Color(0xFF292525);
-  static const Color mutedGrey = Color(0xFF89817E);
-  static const Color lightBorder = Color(0xFFE9E1D8);
-  static const Color crimson = Color(0xFFB91C1C);
+  static const Color ink = Color(0xFF1C1C1C);
+  static const Color slate = Color(0xFF282C3F);
+  static const Color mutedGrey = Color(0xFF686B78);
+  static const Color lightBorder = Color(0xFFEAECEF);
+  static const Color vegGreen = Color(0xFF1BA672);
+  static const Color vegSoft = Color(0xFFE8F7F1);
+  static const Color vegBorder = Color(0xFFB7E4D0);
+  static const Color nonVegRed = Color(0xFFE23744);
+  static const Color dealYellow = Color(0xFFFFE066);
+
+  // Backwards-compatible aliases mapped to the new Crisp White + Coral Orange theme.
+  static const Color burgundy = primaryOrange;
+  static const Color deepWine = orangeDark;
+  static const Color richBurgundy = orangeDark;
+  static const Color champagneGold = orangeBorder;
+  static const Color softGold = dealYellow;
+  static const Color warmIvory = canvas;
+  static const Color coralOrange = primaryOrange;
+  static const Color charcoal = ink;
+  static const Color crimson = nonVegRed;
 }
 
-ThemeData buildTastyLuxuryTheme() {
+ThemeData buildTastyTheme() {
   const colorScheme = ColorScheme.light(
-    primary: TastyColors.burgundy,
-    onPrimary: TastyColors.softGold,
-    secondary: TastyColors.champagneGold,
-    onSecondary: TastyColors.deepWine,
-    tertiary: TastyColors.coralOrange,
+    primary: TastyColors.primaryOrange,
+    onPrimary: TastyColors.white,
+    secondary: TastyColors.vegGreen,
+    onSecondary: TastyColors.white,
+    tertiary: TastyColors.slate,
     onTertiary: TastyColors.white,
     surface: TastyColors.white,
-    onSurface: TastyColors.charcoal,
-    error: TastyColors.crimson,
+    onSurface: TastyColors.ink,
+    error: TastyColors.nonVegRed,
     onError: TastyColors.white,
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: TastyColors.warmIvory,
+    scaffoldBackgroundColor: TastyColors.canvas,
     appBarTheme: const AppBarTheme(
-      backgroundColor: TastyColors.burgundy,
-      foregroundColor: TastyColors.softGold,
+      backgroundColor: TastyColors.white,
+      foregroundColor: TastyColors.ink,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
     ),
@@ -57,11 +72,12 @@ ThemeData buildTastyLuxuryTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: TastyColors.white,
-      indicatorColor: TastyColors.burgundy,
+      indicatorColor: TastyColors.orangeSoft,
       surfaceTintColor: Colors.transparent,
+      height: 66,
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return const IconThemeData(color: TastyColors.softGold);
+          return const IconThemeData(color: TastyColors.primaryOrange);
         }
         return const IconThemeData(color: TastyColors.mutedGrey);
       }),
@@ -70,7 +86,7 @@ ThemeData buildTastyLuxuryTheme() {
           return const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: TastyColors.burgundy,
+            color: TastyColors.primaryOrange,
           );
         }
         return const TextStyle(
@@ -82,7 +98,7 @@ ThemeData buildTastyLuxuryTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: TastyColors.coralOrange,
+        backgroundColor: TastyColors.primaryOrange,
         foregroundColor: TastyColors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -103,8 +119,11 @@ ThemeData buildTastyLuxuryTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: TastyColors.champagneGold, width: 1.5),
+        borderSide: const BorderSide(color: TastyColors.primaryOrange, width: 1.5),
       ),
     ),
   );
 }
+
+/// Alias kept for any existing callers/tests.
+ThemeData buildTastyLuxuryTheme() => buildTastyTheme();

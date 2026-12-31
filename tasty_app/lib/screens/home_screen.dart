@@ -134,17 +134,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       BannerItem(
         id: 'default-1',
-        badge: 'TASTY CHAKDAHA LAUNCH OFFER',
+        badge: 'CHAKDAHA LAUNCH OFFER',
         title: '5 KM FREE\nDELIVERY',
-        subtitle: 'On orders ₹${widget.cart.config.freeDeliveryMinOrder.toStringAsFixed(0)}+ • Plus ${widget.cart.config.cashbackPct.toStringAsFixed(0)}% Cashback',
-        imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=700&q=80',
+        subtitle:
+            'On orders ₹${widget.cart.config.freeDeliveryMinOrder.toStringAsFixed(0)}+ • Plus ${widget.cart.config.cashbackPct.toStringAsFixed(0)}% Cashback',
+        imageUrl:
+            'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=700&q=80',
       ),
       BannerItem(
         id: 'default-2',
         badge: '0% COMMISSION KITCHENS',
         title: 'MEALS UNDER\n₹299',
         subtitle: 'Fresh local favorites across 18 km zone',
-        imageUrl: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=700&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=700&q=80',
       ),
     ];
   }
@@ -205,46 +208,53 @@ class _HomeScreenState extends State<HomeScreen> {
     final cfg = widget.cart.config;
 
     return Scaffold(
-      backgroundColor: TastyColors.warmIvory,
+      backgroundColor: TastyColors.canvas,
       body: RefreshIndicator(
-        color: TastyColors.burgundy,
+        color: TastyColors.primaryOrange,
         onRefresh: _loadData,
         child: CustomScrollView(
           slivers: [
-            // Curved Luxury Burgundy Header + Location + Search/VEG + Banner Carousel
+            // Compact Curved Coral Orange Header + Location + Search/VEG + Banner Carousel
             SliverToBoxAdapter(
               child: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [TastyColors.burgundy, TastyColors.deepWine],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                    colors: [TastyColors.primaryOrange, TastyColors.orangeDeep],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
+                    bottomLeft: Radius.circular(26),
+                    bottomRight: Radius.circular(26),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x28FC8019),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: Column(
                       children: [
-                        // Row 1: Location selector + Menu/Login icon
+                        // Row 1: Compact Location selector + Account/Login button
                         Row(
                           children: [
                             Container(
-                              width: 40,
-                              height: 40,
+                              width: 36,
+                              height: 36,
                               decoration: const BoxDecoration(
-                                color: TastyColors.champagneGold,
+                                color: Colors.white,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
                                 Icons.near_me_rounded,
-                                color: TastyColors.deepWine,
-                                size: 22,
+                                color: TastyColors.primaryOrange,
+                                size: 20,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -260,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.w800,
-                                            fontSize: 16,
+                                            fontSize: 15.5,
                                           ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -268,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       const SizedBox(width: 2),
                                       const Icon(
                                         Icons.keyboard_arrow_down_rounded,
-                                        color: TastyColors.softGold,
+                                        color: Colors.white,
                                         size: 20,
                                       ),
                                     ],
@@ -276,8 +286,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Text(
                                     'Tasty • ${cfg.maxDeliveryRadiusKm.toStringAsFixed(0)} km delivery zone',
                                     style: const TextStyle(
-                                      color: TastyColors.softGold,
-                                      fontSize: 11.5,
+                                      color: Color(0xFFFFEEDD),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -285,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             InkWell(
-                              borderRadius: BorderRadius.circular(22),
+                              borderRadius: BorderRadius.circular(20),
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
@@ -297,33 +308,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                 );
                               },
                               child: Container(
-                                width: 42,
-                                height: 42,
+                                width: 38,
+                                height: 38,
                                 decoration: BoxDecoration(
-                                  color: TastyColors.deepWine,
+                                  color: Colors.white.withValues(alpha: 0.2),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: TastyColors.champagneGold,
-                                    width: 1.4,
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                    width: 1.2,
                                   ),
                                 ),
                                 child: const Icon(
-                                  Icons.menu_rounded,
-                                  color: TastyColors.softGold,
-                                  size: 22,
+                                  Icons.person_outline_rounded,
+                                  color: Colors.white,
+                                  size: 21,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
                         // Row 2: Pill Search Bar + VEG Toggle Switch Pill
                         Row(
                           children: [
                             Expanded(
                               child: SizedBox(
-                                height: 46,
+                                height: 44,
                                 child: TextField(
                                   controller: _searchCtrl,
                                   onChanged: _onSearchChanged,
@@ -331,49 +342,53 @@ class _HomeScreenState extends State<HomeScreen> {
                                   decoration: InputDecoration(
                                     hintText: 'Search for "biryani"',
                                     hintStyle: const TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 13.5,
                                       color: TastyColors.mutedGrey,
                                     ),
                                     prefixIcon: const Icon(
                                       Icons.search_rounded,
-                                      color: TastyColors.burgundy,
-                                      size: 22,
+                                      color: TastyColors.primaryOrange,
+                                      size: 21,
                                     ),
                                     filled: true,
                                     fillColor: Colors.white,
                                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(26),
+                                      borderRadius: BorderRadius.circular(24),
                                       borderSide: BorderSide.none,
                                     ),
                                     enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(26),
+                                      borderRadius: BorderRadius.circular(24),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(24),
                                       borderSide: const BorderSide(
-                                        color: TastyColors.champagneGold,
-                                        width: 0.8,
+                                        color: TastyColors.white,
+                                        width: 1.5,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 9),
                             InkWell(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               onTap: () {
                                 setState(() => _vegOnly = !_vegOnly);
                                 _loadData();
                               },
                               child: Container(
-                                height: 46,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                height: 44,
+                                padding: const EdgeInsets.symmetric(horizontal: 9),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: _vegOnly
-                                        ? TastyColors.champagneGold
-                                        : TastyColors.lightBorder,
+                                        ? TastyColors.vegGreen
+                                        : Colors.white,
                                     width: _vegOnly ? 1.8 : 1,
                                   ),
                                 ),
@@ -387,7 +402,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           Icons.eco_rounded,
                                           size: 11,
                                           color: _vegOnly
-                                              ? TastyColors.burgundy
+                                              ? TastyColors.vegGreen
                                               : TastyColors.mutedGrey,
                                         ),
                                         const SizedBox(width: 2),
@@ -397,8 +412,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w900,
                                             color: _vegOnly
-                                                ? TastyColors.burgundy
-                                                : TastyColors.charcoal,
+                                                ? TastyColors.vegGreen
+                                                : TastyColors.ink,
                                           ),
                                         ),
                                       ],
@@ -406,25 +421,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 3),
                                     AnimatedContainer(
                                       duration: const Duration(milliseconds: 180),
-                                      width: 32,
-                                      height: 16,
+                                      width: 30,
+                                      height: 15,
                                       padding: const EdgeInsets.all(2),
                                       decoration: BoxDecoration(
                                         color: _vegOnly
-                                            ? TastyColors.burgundy
-                                            : const Color(0xFFD6CFC5),
+                                            ? TastyColors.vegGreen
+                                            : const Color(0xFFD5D8DE),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       alignment: _vegOnly
                                           ? Alignment.centerRight
                                           : Alignment.centerLeft,
                                       child: Container(
-                                        width: 12,
-                                        height: 12,
-                                        decoration: BoxDecoration(
-                                          color: _vegOnly
-                                              ? TastyColors.champagneGold
-                                              : Colors.white,
+                                        width: 11,
+                                        height: 11,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
                                           shape: BoxShape.circle,
                                         ),
                                       ),
@@ -435,7 +448,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
                         // Row 3: Promotional Banner Carousel
                         SizedBox(
@@ -450,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             },
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 9),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: List.generate(banners.length, (idx) {
@@ -461,9 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: active ? 20 : 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color: active
-                                    ? TastyColors.champagneGold
-                                    : Colors.white38,
+                                color: active ? Colors.white : Colors.white54,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                             );
@@ -476,12 +487,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Category Cards with overlapping "FROM ₹..." pills
+            // Category Cards with overlapping "FROM ₹..." Coral Orange pills
             SliverToBoxAdapter(
               child: SizedBox(
-                height: 122,
+                height: 124,
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                   scrollDirection: Axis.horizontal,
                   itemCount: _kHomeCategories.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -502,17 +513,24 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Container(
                               width: 78,
-                              height: 86,
+                              height: 88,
                               padding: const EdgeInsets.fromLTRB(5, 6, 5, 10),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: selected ? TastyColors.orangeSoft : Colors.white,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
-                                      ? TastyColors.champagneGold
+                                      ? TastyColors.primaryOrange
                                       : TastyColors.lightBorder,
-                                  width: selected ? 2 : 1,
+                                  width: selected ? 1.8 : 1,
                                 ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x0B000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: Column(
                                 children: [
@@ -522,8 +540,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                       color: selected
-                                          ? TastyColors.burgundy
-                                          : TastyColors.charcoal,
+                                          ? TastyColors.orangeDark
+                                          : TastyColors.ink,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -537,10 +555,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                         width: double.infinity,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, _, _) => Container(
-                                          color: TastyColors.warmIvory,
+                                          color: TastyColors.orangeSoft,
                                           child: const Icon(
                                             Icons.restaurant_rounded,
-                                            color: TastyColors.champagneGold,
+                                            color: TastyColors.primaryOrange,
                                             size: 20,
                                           ),
                                         ),
@@ -559,24 +577,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        TastyColors.burgundy,
-                                        TastyColors.richBurgundy,
-                                      ],
-                                    ),
+                                    color: selected
+                                        ? TastyColors.slate
+                                        : TastyColors.primaryOrange,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: TastyColors.champagneGold,
-                                      width: 0.7,
-                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x20000000),
+                                        blurRadius: 4,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
                                   ),
                                   child: Text(
                                     minPrice != null
                                         ? 'FROM ₹${minPrice.toStringAsFixed(0)}'
                                         : 'EXPLORE',
                                     style: const TextStyle(
-                                      color: TastyColors.softGold,
+                                      color: Colors.white,
                                       fontSize: 8.5,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 0.2,
@@ -605,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
-                        color: TastyColors.burgundy,
+                        color: TastyColors.ink,
                       ),
                     ),
                     if (_deals.length > 6)
@@ -617,14 +635,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               _showAllDeals ? 'Show less' : 'See All',
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: TastyColors.richBurgundy,
+                                fontWeight: FontWeight.w800,
+                                color: TastyColors.primaryOrange,
                               ),
                             ),
                             const Icon(
                               Icons.chevron_right_rounded,
                               size: 18,
-                              color: TastyColors.richBurgundy,
+                              color: TastyColors.primaryOrange,
                             ),
                           ],
                         ),
@@ -715,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: TastyColors.champagneGold),
+                          border: Border.all(color: TastyColors.orangeBorder),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -723,7 +741,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: TastyColors.burgundy,
+                                color: TastyColors.orangeSoft,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -731,7 +749,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 10.5,
-                                  color: TastyColors.softGold,
+                                  color: TastyColors.orangeDark,
                                 ),
                               ),
                             ),
@@ -740,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               c.title,
                               style: const TextStyle(
                                 fontSize: 11.5,
-                                color: TastyColors.charcoal,
+                                color: TastyColors.ink,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -761,7 +779,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
-                    color: TastyColors.burgundy,
+                    color: TastyColors.ink,
                   ),
                 ),
               ),
@@ -774,7 +792,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Center(
                         child: Padding(
                           padding: EdgeInsets.all(24),
-                          child: CircularProgressIndicator(color: TastyColors.burgundy),
+                          child: CircularProgressIndicator(color: TastyColors.primaryOrange),
                         ),
                       ),
                     )
@@ -848,9 +866,15 @@ class _HeroPromoBanner extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
-        color: TastyColors.deepWine,
+        color: TastyColors.slate,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TastyColors.champagneGold.withValues(alpha: 0.75)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x28000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -861,7 +885,7 @@ class _HeroPromoBanner extends StatelessWidget {
               right: 0,
               top: 0,
               bottom: 0,
-              width: 170,
+              width: 176,
               child: Image.network(
                 banner.imageUrl,
                 fit: BoxFit.cover,
@@ -872,9 +896,9 @@ class _HeroPromoBanner extends StatelessWidget {
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  TastyColors.deepWine,
-                  TastyColors.burgundy,
-                  Color(0x2230040B),
+                  Color(0xFF1C1C1C),
+                  Color(0xE8282C3F),
+                  Color(0x22282C3F),
                 ],
                 stops: [0.0, 0.56, 1.0],
               ),
@@ -890,14 +914,13 @@ class _HeroPromoBanner extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: TastyColors.burgundy,
+                      color: Colors.white.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: TastyColors.champagneGold, width: 0.8),
                     ),
                     child: Text(
                       banner.badge,
                       style: const TextStyle(
-                        color: TastyColors.softGold,
+                        color: TastyColors.dealYellow,
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.4,
@@ -910,7 +933,7 @@ class _HeroPromoBanner extends StatelessWidget {
                 Text(
                   banner.title,
                   style: const TextStyle(
-                    color: TastyColors.softGold,
+                    color: Colors.white,
                     fontWeight: FontWeight.w900,
                     fontSize: 19,
                     height: 1.08,
@@ -928,7 +951,7 @@ class _HeroPromoBanner extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: TastyColors.coralOrange,
+                    color: TastyColors.primaryOrange,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Text(
@@ -963,134 +986,146 @@ class _DealProductCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (deal.imageUrl.isNotEmpty)
-                  Image.network(
-                    deal.imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: TastyColors.softGold.withValues(alpha: 0.35),
-                      child: const Icon(Icons.restaurant, color: TastyColors.burgundy),
-                    ),
-                  )
-                else
-                  Container(
-                    color: TastyColors.softGold.withValues(alpha: 0.35),
-                    child: const Icon(Icons.restaurant, color: TastyColors.burgundy),
-                  ),
-                if (deal.isBestseller)
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        borderRadius: BorderRadius.circular(10),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (deal.imageUrl.isNotEmpty)
+                    Image.network(
+                      deal.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: TastyColors.orangeSoft,
+                        child: const Icon(Icons.restaurant, color: TastyColors.primaryOrange),
                       ),
-                      child: const Text(
-                        'Popular',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: TastyColors.burgundy,
+                    )
+                  else
+                    Container(
+                      color: TastyColors.orangeSoft,
+                      child: const Icon(Icons.restaurant, color: TastyColors.primaryOrange),
+                    ),
+                  if (deal.isBestseller)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  bottom: 6,
-                  left: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: TastyColors.burgundy,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star_rounded, size: 11, color: TastyColors.champagneGold),
-                        const SizedBox(width: 2),
-                        Text(
-                          deal.restaurantRating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: TastyColors.softGold,
+                        child: const Text(
+                          'Popular',
+                          style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
+                            color: TastyColors.ink,
                           ),
                         ),
-                      ],
+                      ),
+                    ),
+                  Positioned(
+                    bottom: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: TastyColors.vegGreen,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, size: 11, color: Colors.white),
+                          const SizedBox(width: 2),
+                          Text(
+                            deal.restaurantRating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  bottom: 6,
-                  right: 6,
-                  child: qty == 0
-                      ? InkWell(
-                          onTap: () {
-                            cart.addItem(deal.toRestaurantStub(), deal.toMenuItem());
-                          },
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black26,
-                                  blurRadius: 4,
-                                  offset: Offset(0, 2),
+                  Positioned(
+                    bottom: 6,
+                    right: 6,
+                    child: qty == 0
+                        ? InkWell(
+                            onTap: () {
+                              cart.addItem(deal.toRestaurantStub(), deal.toMenuItem());
+                            },
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                color: TastyColors.vegGreen,
+                                size: 20,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            height: 28,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: TastyColors.vegGreen,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () => cart.decrementItem(deal.id),
+                                  child: const Icon(Icons.remove, size: 14, color: Colors.white),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  child: Text(
+                                    '$qty',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => cart.addItem(deal.toRestaurantStub(), deal.toMenuItem()),
+                                  child: const Icon(Icons.add, size: 14, color: Colors.white),
                                 ),
                               ],
                             ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              color: TastyColors.coralOrange,
-                              size: 20,
-                            ),
                           ),
-                        )
-                      : Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: TastyColors.coralOrange,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              InkWell(
-                                onTap: () => cart.decrementItem(deal.id),
-                                child: const Icon(Icons.remove, size: 14, color: Colors.white),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: Text(
-                                  '$qty',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () => cart.addItem(deal.toRestaurantStub(), deal.toMenuItem()),
-                                child: const Icon(Icons.add, size: 14, color: Colors.white),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1115,7 +1150,7 @@ class _DealProductCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(2),
                 border: Border.all(
-                  color: deal.isVeg ? TastyColors.burgundy : TastyColors.crimson,
+                  color: deal.isVeg ? TastyColors.vegGreen : TastyColors.nonVegRed,
                   width: 1.2,
                 ),
               ),
@@ -1124,7 +1159,7 @@ class _DealProductCard extends StatelessWidget {
                 width: 5,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: deal.isVeg ? TastyColors.champagneGold : TastyColors.crimson,
+                  color: deal.isVeg ? TastyColors.vegGreen : TastyColors.nonVegRed,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -1136,7 +1171,7 @@ class _DealProductCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: TastyColors.charcoal,
+                  color: TastyColors.ink,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1150,7 +1185,7 @@ class _DealProductCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
               decoration: BoxDecoration(
-                color: TastyColors.softGold,
+                color: TastyColors.dealYellow,
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
@@ -1158,7 +1193,7 @@ class _DealProductCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w900,
-                  color: TastyColors.deepWine,
+                  color: TastyColors.ink,
                 ),
               ),
             ),
@@ -1183,7 +1218,7 @@ class _DealProductCard extends StatelessWidget {
           style: const TextStyle(
             fontSize: 9,
             fontWeight: FontWeight.w700,
-            color: TastyColors.richBurgundy,
+            color: TastyColors.orangeDark,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1203,20 +1238,27 @@ class _RestaurantCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: TastyColors.lightBorder),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0D000000),
+                blurRadius: 12,
+                offset: Offset(0, 3),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: 152,
+                height: 176,
                 width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
@@ -1236,11 +1278,11 @@ class _RestaurantCard extends StatelessWidget {
                         spacing: 6,
                         children: [
                           if (restaurant.isSponsored)
-                            _badge('Sponsored', TastyColors.champagneGold, TastyColors.deepWine),
+                            _badge('Sponsored', TastyColors.dealYellow, TastyColors.ink),
                           if (restaurant.isVegOnly)
-                            _badge('Pure Veg', TastyColors.burgundy, TastyColors.softGold),
+                            _badge('Pure Veg', TastyColors.vegGreen, Colors.white),
                           if (restaurant.isFeatured && !restaurant.isSponsored)
-                            _badge('Featured', TastyColors.deepWine, TastyColors.softGold),
+                            _badge('Featured', TastyColors.primaryOrange, Colors.white),
                         ],
                       ),
                     ),
@@ -1250,16 +1292,22 @@ class _RestaurantCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: TastyColors.deepWine.withValues(alpha: 0.92),
+                          color: Colors.white.withValues(alpha: 0.96),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: TastyColors.champagneGold, width: 0.7),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Text(
                           '${restaurant.deliveryTimeMins} mins',
                           style: const TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: TastyColors.softGold,
+                            fontWeight: FontWeight.w800,
+                            color: TastyColors.ink,
                           ),
                         ),
                       ),
@@ -1280,7 +1328,7 @@ class _RestaurantCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w800,
-                              color: TastyColors.charcoal,
+                              color: TastyColors.ink,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1288,19 +1336,19 @@ class _RestaurantCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: TastyColors.burgundy,
+                            color: TastyColors.vegGreen,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded, size: 13, color: TastyColors.champagneGold),
+                              const Icon(Icons.star_rounded, size: 13, color: Colors.white),
                               const SizedBox(width: 2),
                               Text(
                                 restaurant.rating.toStringAsFixed(1),
                                 style: const TextStyle(
-                                  color: TastyColors.softGold,
-                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                 ),
                               ),
@@ -1321,7 +1369,7 @@ class _RestaurantCard extends StatelessWidget {
                       '${restaurant.city}  •  ₹${restaurant.deliveryFee.toStringAsFixed(0)} delivery  •  Min ₹${restaurant.minOrder.toStringAsFixed(0)}',
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: TastyColors.richBurgundy,
+                        color: TastyColors.orangeDark,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1351,14 +1399,14 @@ class _RestaurantCard extends StatelessWidget {
 
   Widget _placeholder() {
     return Container(
-      color: TastyColors.softGold,
+      color: TastyColors.orangeSoft,
       alignment: Alignment.center,
       child: Text(
         restaurant.name.isNotEmpty ? restaurant.name[0] : 'T',
         style: const TextStyle(
           fontSize: 40,
           fontWeight: FontWeight.w900,
-          color: TastyColors.burgundy,
+          color: TastyColors.primaryOrange,
         ),
       ),
     );

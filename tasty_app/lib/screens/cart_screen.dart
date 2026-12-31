@@ -4,6 +4,7 @@ import '../config/app_config.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../state/cart_controller.dart';
+import '../theme/tasty_theme.dart';
 
 class CartScreen extends StatefulWidget {
   final CartController cart;
@@ -45,11 +46,12 @@ class _CartScreenState extends State<CartScreen> {
       builder: (context, _) {
         final cart = widget.cart;
         return Scaffold(
-          backgroundColor: const Color(0xFFF7F3EA),
+          backgroundColor: TastyColors.canvas,
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF292525),
+            backgroundColor: TastyColors.white,
+            foregroundColor: TastyColors.ink,
             elevation: 0,
+            surfaceTintColor: Colors.transparent,
             title: const Text(
               'Your Cart',
               style: TextStyle(fontWeight: FontWeight.w800),
@@ -58,16 +60,38 @@ class _CartScreenState extends State<CartScreen> {
               if (!cart.isEmpty)
                 TextButton(
                   onPressed: cart.clear,
-                  child: const Text('Clear'),
+                  child: const Text(
+                    'Clear',
+                    style: TextStyle(color: TastyColors.primaryOrange, fontWeight: FontWeight.w700),
+                  ),
                 ),
             ],
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: ColoredBox(color: TastyColors.lightBorder, child: SizedBox(height: 1, width: double.infinity)),
+            ),
           ),
           body: cart.isEmpty
               ? const Center(
-                  child: Text(
-                    'Your cart is empty.\nPick delicious dishes from Restaurants!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF89817E)),
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shopping_bag_outlined, size: 48, color: TastyColors.orangeBorder),
+                        SizedBox(height: 12),
+                        Text(
+                          'Your cart is empty',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: TastyColors.ink),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Pick delicious dishes from Explore!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: TastyColors.mutedGrey),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : ListView(
@@ -78,6 +102,7 @@ class _CartScreenState extends State<CartScreen> {
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
+                        color: TastyColors.ink,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -87,7 +112,10 @@ class _CartScreenState extends State<CartScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE9E1D8)),
+                            border: Border.all(color: TastyColors.lightBorder),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+                            ],
                           ),
                           child: Row(
                             children: [
@@ -99,13 +127,15 @@ class _CartScreenState extends State<CartScreen> {
                                       line.item.name,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
+                                        color: TastyColors.ink,
                                       ),
                                     ),
                                     Text(
                                       '₹${(line.item.price * line.quantity).toStringAsFixed(0)}',
                                       style: const TextStyle(
-                                        color: Color(0xFF57534E),
+                                        color: TastyColors.mutedGrey,
                                         fontSize: 12,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
@@ -117,18 +147,19 @@ class _CartScreenState extends State<CartScreen> {
                                     onPressed: () =>
                                         cart.decrementItem(line.item.id),
                                     icon: const Icon(Icons.remove_circle_outline,
-                                        color: Color(0xFF4A0712)),
+                                        color: TastyColors.primaryOrange),
                                   ),
                                   Text(
                                     '${line.quantity}',
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.w800),
+                                        fontWeight: FontWeight.w800,
+                                        color: TastyColors.ink),
                                   ),
                                   IconButton(
                                     onPressed: () => cart.addItem(
                                         cart.restaurant!, line.item),
                                     icon: const Icon(Icons.add_circle_outline,
-                                        color: Color(0xFF4A0712)),
+                                        color: TastyColors.vegGreen),
                                   ),
                                 ],
                               ),
@@ -140,8 +171,9 @@ class _CartScreenState extends State<CartScreen> {
                       const Text(
                         'Apply Coupon',
                         style: TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           fontSize: 14,
+                          color: TastyColors.ink,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -151,9 +183,19 @@ class _CartScreenState extends State<CartScreen> {
                         children: _coupons.map((c) {
                           final selected = cart.appliedCoupon?.code == c.code;
                           return ChoiceChip(
-                            label: Text(c.code),
+                            label: Text(
+                              c.code,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: selected ? TastyColors.orangeDark : TastyColors.ink,
+                              ),
+                            ),
                             selected: selected,
-                            selectedColor: const Color(0xFFF0D9A0),
+                            selectedColor: TastyColors.orangeSoft,
+                            backgroundColor: Colors.white,
+                            side: BorderSide(
+                              color: selected ? TastyColors.primaryOrange : TastyColors.lightBorder,
+                            ),
                             onSelected: (on) =>
                                 cart.applyCoupon(on ? c : null),
                           );
@@ -169,17 +211,18 @@ class _CartScreenState extends State<CartScreen> {
                         fillColor: Colors.white,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: TastyColors.lightBorder),
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                          horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF7F3EA),
+                        color: TastyColors.orangeSoft,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFD8B66B)),
+                        border: Border.all(color: TastyColors.orangeBorder),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,17 +235,19 @@ class _CartScreenState extends State<CartScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 12,
-                                  color: Color(0xFF4A0712),
+                                  color: TastyColors.ink,
                                 ),
                               ),
                               Text(
                                 cart.deliveryFee == 0
                                     ? 'FREE'
                                     : '₹${cart.deliveryFee.toStringAsFixed(0)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
-                                  color: Color(0xFF4A0712),
+                                  color: cart.deliveryFee == 0
+                                      ? TastyColors.vegGreen
+                                      : TastyColors.orangeDark,
                                 ),
                               ),
                             ],
@@ -212,7 +257,8 @@ class _CartScreenState extends State<CartScreen> {
                             min: 0.5,
                             max: cart.config.maxDeliveryRadiusKm,
                             divisions: 35,
-                            activeColor: const Color(0xFF4A0712),
+                            activeColor: TastyColors.primaryOrange,
+                            inactiveColor: TastyColors.orangeBorder,
                             onChanged: cart.setDistanceKm,
                           ),
                           Text(
@@ -221,7 +267,7 @@ class _CartScreenState extends State<CartScreen> {
                                 : 'Add ₹${(cart.config.freeDeliveryMinOrder - cart.taxableFood).toStringAsFixed(0)} more to get first ${cart.config.freeDeliveryKm.toStringAsFixed(0)} km FREE delivery!',
                             style: const TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF650D1C),
+                              color: TastyColors.orangeDark,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -231,7 +277,7 @@ class _CartScreenState extends State<CartScreen> {
                               'Min order for ${cart.distanceKm.toStringAsFixed(1)} km is ₹${cart.minOrderRequired.toStringAsFixed(0)}. Add ₹${(cart.minOrderRequired - cart.taxableFood).toStringAsFixed(0)} more.',
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFFB91C1C),
+                                color: TastyColors.nonVegRed,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -245,14 +291,17 @@ class _CartScreenState extends State<CartScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE9E1D8)),
+                        border: Border.all(color: TastyColors.lightBorder),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
+                        ],
                       ),
                       child: Column(
                         children: [
                           _billRow('Item Subtotal', cart.subtotal),
                           if (cart.discount > 0)
                             _billRow('Coupon Discount', -cart.discount,
-                                color: const Color(0xFF4A0712)),
+                                color: TastyColors.vegGreen),
                           _billRow(
                             'Delivery (${cart.deliveryRuleLabel})',
                             cart.deliveryFee,
@@ -266,14 +315,20 @@ class _CartScreenState extends State<CartScreen> {
                           _billRow('To Pay', cart.grandTotal, bold: true),
                           if (cart.estCashbackEarn > 0) ...[
                             const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: TastyColors.vegSoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: TastyColors.vegBorder),
+                              ),
                               child: Text(
                                 'Earn ₹${cart.estCashbackEarn.toStringAsFixed(2)} Tasty Cashback on delivery!',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF650D1C),
+                                  color: TastyColors.vegGreen,
                                 ),
                               ),
                             ),
@@ -290,7 +345,7 @@ class _CartScreenState extends State<CartScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4A0712),
+                        backgroundColor: TastyColors.primaryOrange,
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(
@@ -318,7 +373,7 @@ class _CartScreenState extends State<CartScreen> {
             style: TextStyle(
               fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
               fontSize: bold ? 15 : 13,
-              color: color ?? const Color(0xFF44403C),
+              color: color ?? TastyColors.mutedGrey,
             ),
           ),
           Text(
@@ -326,7 +381,7 @@ class _CartScreenState extends State<CartScreen> {
             style: TextStyle(
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               fontSize: bold ? 16 : 13,
-              color: color ?? const Color(0xFF292525),
+              color: color ?? TastyColors.ink,
             ),
           ),
         ],

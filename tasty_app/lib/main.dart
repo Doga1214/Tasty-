@@ -33,7 +33,7 @@ class _TastyAppState extends State<TastyApp> {
     return MaterialApp(
       title: 'Tasty',
       debugShowCheckedModeBanner: false,
-      theme: buildTastyLuxuryTheme(),
+      theme: buildTastyTheme(),
       home: ListenableBuilder(
         listenable: _cart,
         builder: (context, _) {
@@ -47,35 +47,42 @@ class _TastyAppState extends State<TastyApp> {
             ProfileScreen(cart: _cart),
           ];
           return Scaffold(
-            backgroundColor: TastyColors.warmIvory,
+            backgroundColor: TastyColors.canvas,
             body: IndexedStack(index: _tabIndex, children: screens),
             bottomNavigationBar: DecoratedBox(
               decoration: const BoxDecoration(
                 color: TastyColors.white,
                 border: Border(
-                  top: BorderSide(color: TastyColors.champagneGold, width: 1),
+                  top: BorderSide(color: TastyColors.lightBorder, width: 1),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x10000000),
+                    blurRadius: 12,
+                    offset: Offset(0, -2),
+                  ),
+                ],
               ),
               child: NavigationBar(
                 selectedIndex: _tabIndex,
                 onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
                 destinations: [
                   const NavigationDestination(
-                    icon: Icon(Icons.storefront_outlined),
-                    selectedIcon: Icon(Icons.storefront),
+                    icon: Icon(Icons.explore_outlined),
+                    selectedIcon: Icon(Icons.explore),
                     label: 'Explore',
                   ),
                   NavigationDestination(
                     icon: Badge(
                       isLabelVisible: _cart.totalCount > 0,
-                      backgroundColor: TastyColors.coralOrange,
+                      backgroundColor: TastyColors.primaryOrange,
                       textColor: TastyColors.white,
                       label: Text('${_cart.totalCount}'),
                       child: const Icon(Icons.shopping_bag_outlined),
                     ),
                     selectedIcon: Badge(
                       isLabelVisible: _cart.totalCount > 0,
-                      backgroundColor: TastyColors.coralOrange,
+                      backgroundColor: TastyColors.primaryOrange,
                       textColor: TastyColors.white,
                       label: Text('${_cart.totalCount}'),
                       child: const Icon(Icons.shopping_bag),

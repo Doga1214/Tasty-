@@ -6,15 +6,18 @@ const String kApiBaseUrl = String.fromEnvironment(
   defaultValue: 'https://tasty-app-987225304322.asia-southeast1.run.app',
 );
 
-const Color kBurgundy = Color(0xFF4A0712);
-const Color kDeepWine = Color(0xFF30040B);
-const Color kChampagneGold = Color(0xFFD8B66B);
-const Color kSoftGold = Color(0xFFF0D9A0);
-const Color kWarmIvory = Color(0xFFF7F3EA);
-const Color kCoralOrange = Color(0xFFF36B21);
-const Color kCharcoal = Color(0xFF292525);
-const Color kMutedGrey = Color(0xFF89817E);
-const Color kLightBorder = Color(0xFFE9E1D8);
+const Color kPrimaryOrange = Color(0xFFFC8019);
+const Color kOrangeDark = Color(0xFFE06B0D);
+const Color kOrangeSoft = Color(0xFFFFF3E8);
+const Color kOrangeBorder = Color(0xFFFFD6B5);
+const Color kCanvas = Color(0xFFF8F9FB);
+const Color kInk = Color(0xFF1C1C1C);
+const Color kSlate = Color(0xFF282C3F);
+const Color kMutedGrey = Color(0xFF686B78);
+const Color kLightBorder = Color(0xFFEAECEF);
+const Color kVegGreen = Color(0xFF1BA672);
+const Color kVegSoft = Color(0xFFE8F7F1);
+const Color kVegBorder = Color(0xFFB7E4D0);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,24 +35,26 @@ class TastyRiderApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: const ColorScheme.light(
-          primary: kBurgundy,
-          onPrimary: kSoftGold,
-          secondary: kChampagneGold,
-          onSecondary: kDeepWine,
-          tertiary: kCoralOrange,
+          primary: kPrimaryOrange,
+          onPrimary: Colors.white,
+          secondary: kVegGreen,
+          onSecondary: Colors.white,
+          tertiary: kSlate,
           surface: Colors.white,
-          onSurface: kCharcoal,
+          onSurface: kInk,
         ),
-        scaffoldBackgroundColor: kWarmIvory,
+        scaffoldBackgroundColor: kCanvas,
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
-          indicatorColor: kBurgundy,
+          indicatorColor: kOrangeSoft,
+          surfaceTintColor: Colors.transparent,
+          height: 66,
           iconTheme: WidgetStateProperty.resolveWith((states) =>
-              IconThemeData(color: states.contains(WidgetState.selected) ? kSoftGold : kMutedGrey)),
+              IconThemeData(color: states.contains(WidgetState.selected) ? kPrimaryOrange : kMutedGrey)),
           labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: states.contains(WidgetState.selected) ? kBurgundy : kMutedGrey,
+                fontWeight: FontWeight.w800,
+                color: states.contains(WidgetState.selected) ? kPrimaryOrange : kMutedGrey,
               )),
         ),
       ),
@@ -87,40 +92,43 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
   Widget build(BuildContext context) {
     final pages = [_buildJobsTab(), _buildActiveTab(), _buildEarningsTab()];
     return Scaffold(
-      backgroundColor: kWarmIvory,
+      backgroundColor: kCanvas,
       appBar: AppBar(
-        backgroundColor: kBurgundy,
-        foregroundColor: kSoftGold,
+        backgroundColor: kPrimaryOrange,
+        foregroundColor: Colors.white,
+        elevation: 0,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('TASTY RIDER', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: 0.8)),
-            Text('Chakdaha 18 km Delivery Fleet', style: TextStyle(fontSize: 11, color: kChampagneGold)),
+            Text('TASTY RIDER', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16.5, letterSpacing: 0.6)),
+            Text('Chakdaha 18 km Delivery Fleet', style: TextStyle(fontSize: 11, color: Color(0xFFFFEEDD))),
           ],
         ),
         actions: [
-          Row(
-            children: [
-              Text(_isOnline ? 'ONLINE' : 'OFFLINE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kSoftGold)),
-              Switch(
-                value: _isOnline,
-                onChanged: (v) => setState(() => _isOnline = v),
-                activeThumbColor: kChampagneGold,
-                activeTrackColor: kDeepWine,
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Row(
+              children: [
+                Text(_isOnline ? 'ONLINE' : 'OFFLINE', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                Switch(
+                  value: _isOnline,
+                  onChanged: (v) => setState(() => _isOnline = v),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: kVegGreen,
+                  inactiveThumbColor: Colors.white,
+                  inactiveTrackColor: Colors.black26,
+                ),
+              ],
+            ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.5),
-          child: ColoredBox(color: kChampagneGold, child: SizedBox(height: 1.5, width: double.infinity)),
-        ),
       ),
       body: pages[_tab],
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: kChampagneGold, width: 1)),
+          border: Border(top: BorderSide(color: kLightBorder, width: 1)),
+          boxShadow: [BoxShadow(color: Color(0x10000000), blurRadius: 12, offset: Offset(0, -2))],
         ),
         child: NavigationBar(
           selectedIndex: _tab,
@@ -142,27 +150,43 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _isOnline ? kDeepWine : Colors.white,
+            color: _isOnline ? kVegSoft : Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _isOnline ? kChampagneGold : kLightBorder),
+            border: Border.all(color: _isOnline ? kVegBorder : kLightBorder),
+            boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _isOnline ? 'You are ONLINE in Chakdaha Zone' : 'Go ONLINE to receive delivery jobs',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _isOnline ? kSoftGold : kBurgundy),
+              Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: _isOnline ? kVegGreen : kMutedGrey,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _isOnline ? 'You are ONLINE in Chakdaha Zone' : 'Go ONLINE to receive delivery jobs',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _isOnline ? kVegGreen : kInk),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
+              const SizedBox(height: 6),
+              const Text(
                 'Orders within 18 km of Chakdaha appear here with pickup distance, delivery earning, and COD alert.',
-                style: TextStyle(fontSize: 12, color: _isOnline ? Colors.white70 : kMutedGrey),
+                style: TextStyle(fontSize: 12, color: kMutedGrey),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        const Text('Chakdaha Zone Rate Card', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kBurgundy)),
+        const SizedBox(height: 16),
+        const Text('Chakdaha Zone Rate Card', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kInk)),
         const SizedBox(height: 8),
         _infoTile('Standard Order (< ₹399)', '₹5/km customer delivery charge • Min order ₹99 (0–5 km)'),
         _infoTile('Large Order (₹399+)', 'First 5 km free promo + ₹4/km beyond 5 km'),
@@ -173,7 +197,7 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
           icon: const Icon(Icons.open_in_new),
           label: const Text('Open Fleet Hub', style: TextStyle(fontWeight: FontWeight.w800)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: kCoralOrange,
+            backgroundColor: kPrimaryOrange,
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -191,8 +215,8 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
         const SizedBox(height: 6),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: kBurgundy,
-            side: const BorderSide(color: kChampagneGold),
+            foregroundColor: kPrimaryOrange,
+            side: const BorderSide(color: kOrangeBorder, width: 1.4),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: () {
@@ -204,7 +228,7 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
           label: const Text('Send Chakdaha GPS Ping', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
         const SizedBox(height: 16),
-        const Text('OTP-Verified Handoff', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kBurgundy)),
+        const Text('OTP-Verified Handoff', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: kInk)),
         const SizedBox(height: 10),
         TextField(
           controller: _pickupOtpCtrl,
@@ -216,7 +240,7 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
             fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLightBorder)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLightBorder)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kChampagneGold, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kPrimaryOrange, width: 1.5)),
           ),
         ),
         const SizedBox(height: 10),
@@ -230,7 +254,7 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
             fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLightBorder)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kLightBorder)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kChampagneGold, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: kPrimaryOrange, width: 1.5)),
           ),
         ),
         const SizedBox(height: 6),
@@ -252,11 +276,11 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
         const SizedBox(height: 10),
         TextButton(
           onPressed: () => _openUrl('$kApiBaseUrl/privacy-policy'),
-          child: const Text('Rider Privacy Policy', style: TextStyle(color: kBurgundy, fontWeight: FontWeight.w700)),
+          child: const Text('Rider Privacy Policy', style: TextStyle(color: kPrimaryOrange, fontWeight: FontWeight.w700)),
         ),
         TextButton(
           onPressed: () => _openUrl('$kApiBaseUrl/delete-account'),
-          child: const Text('Delete Account & Data', style: TextStyle(color: kBurgundy, fontWeight: FontWeight.w700)),
+          child: const Text('Delete Account & Data', style: TextStyle(color: kPrimaryOrange, fontWeight: FontWeight.w700)),
         ),
       ],
     );
@@ -270,11 +294,12 @@ class _RiderHomeShellState extends State<RiderHomeShell> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kLightBorder),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kBurgundy)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kOrangeDark)),
           const SizedBox(height: 3),
           Text(body, style: const TextStyle(fontSize: 12, color: kMutedGrey)),
         ],
